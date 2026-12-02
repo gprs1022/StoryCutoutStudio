@@ -6,8 +6,18 @@
 
 <p align="center">
   <strong>A Story to 2D Animation Agent Skill for Windows, macOS & Linux</strong><br />
-  Turn your stories into animated shorts (30s to 10m) inside any IDE or AI agent — with custom characters, offline Hindi & English neural voices, lip sync, subtitles, a localhost NLE frame editor, and up to 4K MP4 export.
+  Turn your stories into animated shorts (30s to 10m) inside any IDE or AI agent — with dynamic story-driven visuals, custom characters, distinct offline Hindi & English voices, lip sync, subtitles, a localhost NLE frame editor, and up to 4K MP4 export.
 </p>
+
+---
+
+## Key Features (v2.1)
+
+* **Dynamic Story-Driven Visuals:** Every scene renders its own story-specific **`backdropSvg`** (agent-generated 4K vector art), **`backgroundImage`** (with Ken Burns zoom/pan), or **`videoClip`** (external / Remote MCP MP4 clips), plus ambient particles (`fireflies`, `stars`, `rain`, `snow`, `sparkles`).
+* **Expressive Character Acting:** Walk-in/movement (`fromX → x`), `facing` (`left` / `right`), and 7 expressions (`idle`, `happy`, `pointing`, `surprised`, `sad`, `angry`, `thinking`), plus custom transparent PNG/SVG cutout sprites.
+* **Distinct Per-Character Voices:** Powered by offline **Kokoro-82M** (`kokoro-onnx`) with per-character **`pitch`** (semitones) and **`speed`** shifting — turning 4 Hindi voices into **12+ unique character voices** (child, elder, hero, narrator), alongside **eSpeak NG** Hindi presets and **Windows SAPI**.
+* **Enterprise NLE Browser Frame Editor (`http://127.0.0.1:4321`):** Multi-track timeline (`V1 · Video`, `V2 · Lip-Sync`, `T1 · Subtitles`, `A1 · Audio Waveform`), **Split**, **Trim Start / End**, **Move Left / Right** (chunk reorder), **Duplicate**, **Delete**, and **1-Click Export**.
+* **Dual-Mode Execution (`config.yaml` + `scripts/mcp_server.py`):** Runs **100% offline on CPU** by default, with optional **Local GPU** or **Remote Comfy MCP** (`Comfy-Org/comfy-mcp`) integration for AI video chunks.
 
 ---
 
@@ -24,13 +34,11 @@
 * **OpenAI Codex CLI / IDE:** `@storycutout` or `$storycutout`
 * **Claude Code:** `/storycutout`
 * **Cursor:** `@storycutout`
-* **Any Custom Agent / LLM Host:** Pass UTF-8 JSON via `stdin` to `scripts/agent.py`
+* **MCP & Custom Hosts:** `scripts/mcp_server.py` (`FastMCP`) or UTF-8 JSON via `scripts/agent.py`
 
 ---
 
 ## Prerequisites
-
-Make sure these 3 tools are installed on your machine before running the installer:
 
 1. **Git** (`git --version`)
 2. **Python 3.10 – 3.13** (`python --version` on Windows, `python3 --version` on macOS/Linux)
@@ -42,7 +50,7 @@ Make sure these 3 tools are installed on your machine before running the install
 
 ## 1-Command Installation
 
-Clone the repository once, then run the installer for your OS. It installs Python packages, downloads the offline Kokoro-82M voice models (~350 MB), builds the Remotion renderer + Frame Editor UI in `~/.storycutout/`, and registers the skill across **Antigravity**, **Codex**, **Claude Code**, and **Cursor** automatically.
+Clone the repository once and run the installer for your OS. It installs Python packages, downloads the offline Kokoro-82M voice models (~350 MB), builds the Remotion renderer + NLE Frame Editor UI in `~/.storycutout/`, and registers the plugin & all 5 commands across **Antigravity**, **Codex**, **Claude Code**, and **Cursor**.
 
 ### Windows (PowerShell)
 
@@ -69,48 +77,33 @@ chmod +x install.sh
 
 ## Simple Chat Commands (Any IDE / Any Folder)
 
-Just like AppAutopsy, StoryCutout provides simple slash/mention commands for every step:
-
 | Command | What It Does |
 | :--- | :--- |
-| `/storycutout` (`@storycutout`) | Full guided workflow: characters → size → length (30s–10m) → voices → script → editor → export |
-| `/storycutout-voices` | List & audition all offline Hindi/English voices (`kokoro:*`, `hi:*`, Windows SAPI) |
-| `/storycutout-script` | Pick characters, aspect ratio (`9:16`, `16:9`, `1:1`), length, and generate `project.json` |
+| `/storycutout` (`@storycutout`) | Full guided workflow: characters → size → length (30s–10m) → voices → dynamic visuals → editor → export |
+| `/storycutout-voices` | List & audition offline Hindi/English voices (`kokoro:*`, `hi:*`, Windows SAPI) |
+| `/storycutout-script` | Pick characters, aspect ratio (`9:16`, `16:9`, `1:1`), length, pitch voices, and generate `project.json` |
 | `/storycutout-edit` | Open the localhost NLE Browser Frame Editor (`http://127.0.0.1:4321`) |
 | `/storycutout-export` | Render your story in `preview`, `hd` (1080p), or `4k` (2160p) MP4 + SRT |
 
-## How to Use in Any IDE & Any Folder
-
-1. Open **any empty or existing folder** in your IDE (VS Code, Antigravity, Cursor, Codex, or Claude Code).
-2. In the chat window, type `/storycutout` or `@storycutout` with your story idea (e.g., *"Create a 60-second Hindi moral story in 9:16 with Meera and Veer"*).
-3. The agent guides you through:
-   * **Characters:** Built-in expressive rigs (`meera`, `veer`, `tara`, `bolt`) or your own transparent PNG/SVG sprites
-   * **Video Size:** `9:16` Vertical (Reels/Shorts), `16:9` Landscape (YouTube), or `1:1` Square
-   * **Length:** `30s` to `10m` (automatically split into cached 10–25s scenes)
-   * **Voices:** Offline **Kokoro-82M** Hindi (`kokoro:hf_alpha`, `kokoro:hf_beta`, `kokoro:hm_omega`, `kokoro:hm_psi`) & English (`kokoro:af_heart`, `kokoro:am_adam`, etc.), or lightweight eSpeak NG presets (`hi:veer`..`hi:chiku`)
-   * **Browser Frame Editor:** Opens `http://127.0.0.1:4321` to inspect and fine-tune every frame
-   * **Export Quality:** `preview` (fast check), `hd` (1080p), or `4k` (2160p MP4 + `.srt` subtitles)
-
 ---
 
-## Localhost Browser Frame Editor (`http://127.0.0.1:4321`)
-
-StoryCutout includes an NLE-style visual editor powered by `@remotion/player`:
+## Localhost NLE Frame Editor (`http://127.0.0.1:4321`)
 
 * **Multi-Track Timeline:** Timecode ruler, draggable playhead, `V1 · Video`, `V2 · Lip-Sync` keyframes, `T1 · Subtitles`, and `A1 · Audio` waveform bars with `1x–4x` zoom.
-* **Frame-Accurate Transport:** `|◀`, `-1f`, `Play / Pause` (`Space`), `+1f`, `▶|` (`ArrowLeft`/`ArrowRight` shortcuts).
-* **Live Inspector:** Edit scene title, sky color, camera zoom/pan, character `X/Y/Scale/Pose`, mouth overrides (`rest`, `wide`, `round`, `open`), and subtitle text — then click **Save** or **Export MP4**.
+* **Chunk Editing Tools:** **`[ Trim Start`**, **`Split`**, **`Trim End ]`**, **`◀ Move` / `Move ▶`**, **`Duplicate`**, and **`Delete`**.
+* **Transport & Shortcuts:** `Space` (Play/Pause), `Left`/`Right` (`-1f`/`+1f`, `Shift` for `10f`), `Home`/`End`.
+* **Live Inspector:** Edit scene title, sky color, ambient effect, background image/SVG, video clip path, camera zoom/pan, character `From X` / `X` / `Y` / `Scale` / `Facing` / `Pose`, mouth overrides, and subtitle text.
 
 Launch it from any project folder:
 
 ```powershell
 # Windows
-& "$env:USERPROFILE\.storycutout\venv\Scripts\python.exe" "$env:USERPROFILE\.storycutout\scripts\studio.py" edit project.json --out renders
+& "$env:USERPROFILE\.storycutout\venv\Scripts\python.exe" "$env:USERPROFILE\.storycutout\scripts\studio.py" edit examples/jungle-story.json --out renders/jungle-test
 ```
 
 ```bash
 # macOS / Linux
-"$HOME/.storycutout/venv/bin/python" "$HOME/.storycutout/scripts/studio.py" edit project.json --out renders
+"$HOME/.storycutout/venv/bin/python" "$HOME/.storycutout/scripts/studio.py" edit examples/jungle-story.json --out renders/jungle-test
 ```
 
 Then open **`http://127.0.0.1:4321`** in your browser.
@@ -123,31 +116,31 @@ Then open **`http://127.0.0.1:4321`** in your browser.
 # 1. List all available voices
 & "$env:USERPROFILE\.storycutout\venv\Scripts\python.exe" scripts/studio.py voices
 
-# 2. Render a project (preview / hd / 4k)
-& "$env:USERPROFILE\.storycutout\venv\Scripts\python.exe" scripts/studio.py render examples/story-demo.json --quality hd --aspect 9:16 --out renders/demo
+# 2. Render the multi-scene dynamic Hindi demo (preview / hd / 4k)
+& "$env:USERPROFILE\.storycutout\venv\Scripts\python.exe" scripts/studio.py render examples/jungle-story.json --quality hd --aspect 9:16 --out renders/jungle-test
 
 # 3. Launch the NLE Browser Frame Editor
-& "$env:USERPROFILE\.storycutout\venv\Scripts\python.exe" scripts/studio.py edit examples/story-demo.json --out renders/demo
+& "$env:USERPROFILE\.storycutout\venv\Scripts\python.exe" scripts/studio.py edit examples/jungle-story.json --out renders/jungle-test
 ```
 
 *(On macOS/Linux, replace `& "$env:USERPROFILE\.storycutout\venv\Scripts\python.exe"` with `"$HOME/.storycutout/venv/bin/python"`.)*
 
 ---
 
-## Model-Neutral JSON Adapter (`scripts/agent.py`)
+## Dual-Mode Execution & MCP Server
 
-For custom tool runners or MCP/CLI pipelines, pipe a UTF-8 JSON request to `scripts/agent.py`:
+See [`config.yaml`](config.yaml) for local CPU, local GPU, and remote GPU routing (`Comfy-Org/comfy-mcp`). To run the optional StoryCutout MCP server (`pip install mcp`):
 
 ```powershell
-Get-Content -Raw -Encoding utf8 examples/story-demo.json | & "$env:USERPROFILE\.storycutout\venv\Scripts\python.exe" scripts/agent.py --out renders/job1
+& "$env:USERPROFILE\.storycutout\venv\Scripts\python.exe" scripts/mcp_server.py
 ```
 
 ---
 
 ## Troubleshooting
 
-* **`FileNotFoundError: project.json`:** Make sure you pass the exact path to your JSON file (e.g., `examples/story-demo.json` or `project.json` in your current working directory).
-* **High RAM usage on 10-minute 4K renders:** StoryCutout renders scene-by-scene chunks at `--concurrency=2` and caches each scene by hash. If a render is interrupted, re-run the same command to resume from cached chunks.
+* **`FileNotFoundError: project.json`:** Pass the exact path to your JSON file (e.g., `examples/jungle-story.json` or `project.json` in your current working directory).
+* **High RAM usage on 10-minute 4K renders:** StoryCutout renders scene-by-scene chunks at `--concurrency=2` and caches each scene by hash. Re-running resumes from cached chunks.
 * **Editor shows 404:** Run `npx vite build` inside `~/.storycutout/renderer` (or re-run `install.ps1` / `install.sh`).
 
 ## License
