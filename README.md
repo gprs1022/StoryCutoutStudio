@@ -71,7 +71,20 @@ chmod +x install.sh
 
 > **Where is everything stored?**
 > * Global runtime, scripts & models: `~/.storycutout/` (`%USERPROFILE%\.storycutout\` on Windows)
-> * Plugin & Simple Commands (`storycutout`, `storycutout-voices`, `storycutout-script`, `storycutout-edit`, `storycutout-export`): `~/.gemini/config/plugins/storycutout`, `~/.gemini/config/skills/`, `~/.codex/skills/`, `~/.claude/skills/`, `~/.cursor/skills/`
+> * Plugin & Simple Commands (`storycutout`, `storycutout-voices`, `storycutout-script`, `storycutout-edit`, `storycutout-export`, `storycutout-mcp`): `~/.gemini/config/plugins/storycutout`, `~/.gemini/config/skills/`, `~/.codex/skills/`, `~/.claude/skills/`, `~/.cursor/skills/`
+
+### Updating After Install (Fast, Keeps Cached Models)
+
+```powershell
+# Windows (inside StoryCutoutStudio folder)
+.\update.ps1
+```
+
+```bash
+# macOS / Linux (inside StoryCutoutStudio folder)
+chmod +x update.sh
+./update.sh
+```
 
 ---
 
