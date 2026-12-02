@@ -1,0 +1,4 @@
+interface:
+  display_name: "StoryCutout"
+  short_description: "Turn stories into 2D animated shorts on Windows with Hindi/English voices, lip sync, subtitles, and 4K export"
+  default_prompt: "Use $storycutout to create an animated 2D story video."

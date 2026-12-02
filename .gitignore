@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+node_modules/
+dist-editor/
+renders/
+out/
+.cache/
+models/
+*.mp4
+*.wav
+*.srt

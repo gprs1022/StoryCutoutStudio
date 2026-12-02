@@ -1,0 +1,22 @@
+{
+  "name": "storycutout",
+  "displayName": "StoryCutout",
+  "version": "2.0.0",
+  "description": "StoryCutout — A Story to 2D Animation Agent Skill for Windows, macOS, and Linux. Turn your stories into animated shorts (30s to 10m) with custom characters, offline Hindi/English voices, lip sync, subtitles, browser NLE frame editor, and 4K export.",
+  "logo": "assets/logo.png",
+  "author": {
+    "name": "gprs1022",
+    "url": "https://github.com/gprs1022"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/gprs1022/StoryCutoutStudio.git"
+  },
+  "homepage": "https://github.com/gprs1022/StoryCutoutStudio",
+  "suggestedPrompts": [
+    "/storycutout to create a new 2D animated story video step-by-step",
+    "/storycutout-voices to list and audition offline Hindi and English voices",
+    "/storycutout-edit to open the localhost NLE Frame Editor at http://127.0.0.1:4321",
+    "/storycutout-export to render your project in Preview, Full HD, or 4K MP4"
+  ]
+}

@@ -1,0 +1,46 @@
+{
+  "title": "सुबह की पहली किरण",
+  "aspect": "9:16",
+  "quality": "preview",
+  "fps": 30,
+  "characters": {
+    "meera": {
+      "name": "मीरा",
+      "voice": "kokoro:hf_alpha",
+      "rig": "meera"
+    },
+    "veer": {
+      "name": "वीर",
+      "voice": "kokoro:hm_omega",
+      "rig": "veer"
+    }
+  },
+  "scenes": [
+    {
+      "id": "scene-1",
+      "title": "सुबह की शुरुआत",
+      "sky": "#2B244D",
+      "cast": ["meera", "veer"],
+      "placements": {
+        "meera": { "x": 0.31, "y": 0.60, "scale": 1.0, "pose": "pointing" },
+        "veer": { "x": 0.69, "y": 0.60, "scale": 1.0, "pose": "idle" }
+      },
+      "lines": [
+        { "who": "meera", "text": "नमस्ते! आज हम स्टोरी कटआउट से अपनी नई कहानी बना रहे हैं।" }
+      ]
+    },
+    {
+      "id": "scene-2",
+      "title": "कहानी तैयार है",
+      "sky": "#5C3D6E",
+      "cast": ["meera", "veer"],
+      "placements": {
+        "meera": { "x": 0.31, "y": 0.60, "scale": 1.0, "pose": "happy" },
+        "veer": { "x": 0.69, "y": 0.60, "scale": 1.0, "pose": "happy" }
+      },
+      "lines": [
+        { "who": "veer", "text": "बहुत बढ़िया! अब हिंदी आवाज़ और 4K एनीमेशन दोनों लोकल चलेंगे।" }
+      ]
+    }
+  ]
+}
