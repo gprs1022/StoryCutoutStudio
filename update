@@ -2,7 +2,9 @@
 """Cross-platform updater for StoryCutout. Usage: python update storycutout"""
 import os
 import shutil
+import stat
 import subprocess
+import sys
 from pathlib import Path
 
 REPO_DIR = Path(__file__).resolve().parent
@@ -21,10 +23,18 @@ def run(cmd: list[str], cwd: Path | None = None) -> None:
     subprocess.run(cmd, cwd=cwd, check=True)
 
 
+def _remove_readonly(func, path, _exc):
+    os.chmod(path, stat.S_IWRITE)
+    func(path)
+
+
 def copy_tree(src: Path, dst: Path, ignore_names: set[str] | None = None) -> None:
     ignore = shutil.ignore_patterns(*(ignore_names or set())) if ignore_names else None
     if dst.exists():
-        shutil.rmtree(dst)
+        if sys.version_info >= (3, 12):
+            shutil.rmtree(dst, onexc=_remove_readonly)
+        else:
+            shutil.rmtree(dst, onerror=_remove_readonly)
     shutil.copytree(src, dst, ignore=ignore)
 
 
