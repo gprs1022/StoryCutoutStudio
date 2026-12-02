@@ -1,0 +1,87 @@
+#!/usr/bin/env python3
+"""Cross-platform installer for StoryCutout. Usage: python install storycutout"""
+import os
+import shutil
+import subprocess
+import sys
+import urllib.request
+from pathlib import Path
+
+REPO_DIR = Path(__file__).resolve().parent
+HOME_DIR = Path.home() / ".storycutout"
+VENV_DIR = HOME_DIR / "venv"
+MODELS_DIR = HOME_DIR / "models"
+RENDERER_DIR = HOME_DIR / "renderer"
+SCRIPTS_DIR = HOME_DIR / "scripts"
+IS_WIN = os.name == "nt"
+
+
+def venv_python() -> Path:
+    return VENV_DIR / ("Scripts/python.exe" if IS_WIN else "bin/python")
+
+
+def run(cmd: list[str], cwd: Path | None = None) -> None:
+    subprocess.run(cmd, cwd=cwd, check=True)
+
+
+def copy_tree(src: Path, dst: Path, ignore_names: set[str] | None = None) -> None:
+    ignore = shutil.ignore_patterns(*(ignore_names or set())) if ignore_names else None
+    if dst.exists():
+        shutil.rmtree(dst)
+    shutil.copytree(src, dst, ignore=ignore)
+
+
+def main() -> None:
+    skip_downloads = "--skip-downloads" in sys.argv
+    print(f"=== Installing StoryCutout to {HOME_DIR} ===")
+    for d in (HOME_DIR, MODELS_DIR, RENDERER_DIR, SCRIPTS_DIR):
+        d.mkdir(parents=True, exist_ok=True)
+
+    py = venv_python()
+    if not py.is_file():
+        print("[1/5] Creating Python virtual environment...")
+        run([sys.executable, "-m", "venv", str(VENV_DIR)])
+
+    print("[2/5] Installing Python packages...")
+    run([str(py), "-m", "pip", "install", "--upgrade", "pip"])
+    run([str(py), "-m", "pip", "install", "-r", str(REPO_DIR / "requirements.txt")])
+
+    if not skip_downloads:
+        base_url = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/"
+        for fname in ("voices-v1.0.bin", "kokoro-v1.0.onnx"):
+            dest = MODELS_DIR / fname
+            if not dest.is_file():
+                print(f"[3/5] Downloading {fname}...")
+                urllib.request.urlretrieve(base_url + fname, dest)
+            else:
+                print(f"[3/5] Found cached {fname}")
+
+    print("[4/5] Setting up Scripts, Remotion renderer & NLE Frame Editor...")
+    copy_tree(REPO_DIR / "scripts", SCRIPTS_DIR, {"__pycache__"})
+    copy_tree(REPO_DIR / "renderer", RENDERER_DIR, {"node_modules", "dist-editor", "out"})
+    npm = "npm.cmd" if IS_WIN else "npm"
+    npx = "npx.cmd" if IS_WIN else "npx"
+    run([npm, "install"], cwd=RENDERER_DIR)
+    run([npx, "remotion", "browser", "ensure"], cwd=RENDERER_DIR)
+    run([npx, "vite", "build"], cwd=RENDERER_DIR)
+
+    print("[5/5] Registering StoryCutout Plugin & Simple Commands...")
+    plugin_target = Path.home() / ".gemini/config/plugins/storycutout"
+    plugin_target.parent.mkdir(parents=True, exist_ok=True)
+    copy_tree(REPO_DIR, plugin_target, {".venv", "node_modules", "renders", "out", ".git", "__pycache__"})
+    print(f"  -> Installed plugin at {plugin_target}")
+
+    for rel in (".gemini/config/skills", ".codex/skills", ".claude/skills", ".cursor/skills"):
+        root = Path.home() / rel
+        root.mkdir(parents=True, exist_ok=True)
+        for sub in (REPO_DIR / "skills").iterdir():
+            if sub.is_dir():
+                copy_tree(sub, root / sub.name)
+        print(f"  -> Registered commands in {root}")
+
+    print("\nStoryCutout installed successfully!")
+    print("Open any folder in your IDE and invoke /storycutout or @storycutout.")
+
+
+if __name__ == "__main__":
+    main()

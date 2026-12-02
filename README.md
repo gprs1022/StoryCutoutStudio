@@ -57,7 +57,7 @@ Clone the repository once and run the installer for your OS. It installs Python 
 ```powershell
 git clone https://github.com/gprs1022/StoryCutoutStudio.git
 cd StoryCutoutStudio
-.\install.ps1
+python install storycutout
 ```
 
 ### macOS & Linux (Bash / Zsh)
@@ -65,8 +65,7 @@ cd StoryCutoutStudio
 ```bash
 git clone https://github.com/gprs1022/StoryCutoutStudio.git
 cd StoryCutoutStudio
-chmod +x install.sh
-./install.sh
+python3 install storycutout
 ```
 
 > **Where is everything stored?**
@@ -77,13 +76,12 @@ chmod +x install.sh
 
 ```powershell
 # Windows (inside StoryCutoutStudio folder)
-.\update.ps1
+python update storycutout
 ```
 
 ```bash
 # macOS / Linux (inside StoryCutoutStudio folder)
-chmod +x update.sh
-./update.sh
+python3 update storycutout
 ```
 
 ---

@@ -1,0 +1,76 @@
+#!/usr/bin/env python3
+"""Cross-platform updater for StoryCutout. Usage: python update storycutout"""
+import os
+import shutil
+import subprocess
+from pathlib import Path
+
+REPO_DIR = Path(__file__).resolve().parent
+HOME_DIR = Path.home() / ".storycutout"
+VENV_DIR = HOME_DIR / "venv"
+RENDERER_DIR = HOME_DIR / "renderer"
+SCRIPTS_DIR = HOME_DIR / "scripts"
+IS_WIN = os.name == "nt"
+
+
+def venv_python() -> Path:
+    return VENV_DIR / ("Scripts/python.exe" if IS_WIN else "bin/python")
+
+
+def run(cmd: list[str], cwd: Path | None = None) -> None:
+    subprocess.run(cmd, cwd=cwd, check=True)
+
+
+def copy_tree(src: Path, dst: Path, ignore_names: set[str] | None = None) -> None:
+    ignore = shutil.ignore_patterns(*(ignore_names or set())) if ignore_names else None
+    if dst.exists():
+        shutil.rmtree(dst)
+    shutil.copytree(src, dst, ignore=ignore)
+
+
+def main() -> None:
+    print("=== Updating StoryCutout ===")
+    if (REPO_DIR / ".git").is_dir():
+        print("[1/4] Pulling latest updates from git...")
+        run(["git", "pull", "--ff-only", "origin", "main"], cwd=REPO_DIR)
+
+    py = venv_python()
+    if py.is_file():
+        print("[2/4] Updating Python dependencies...")
+        run([str(py), "-m", "pip", "install", "-q", "-r", str(REPO_DIR / "requirements.txt")])
+
+    print("[3/4] Syncing scripts and rebuilding NLE Frame Editor...")
+    SCRIPTS_DIR.mkdir(parents=True, exist_ok=True)
+    RENDERER_DIR.mkdir(parents=True, exist_ok=True)
+    copy_tree(REPO_DIR / "scripts", SCRIPTS_DIR, {"__pycache__"})
+    for item in (REPO_DIR / "renderer").iterdir():
+        if item.name in {"node_modules", "dist-editor", "out"}:
+            continue
+        dst = RENDERER_DIR / item.name
+        if item.is_dir():
+            copy_tree(item, dst)
+        else:
+            shutil.copy2(item, dst)
+
+    npm = "npm.cmd" if IS_WIN else "npm"
+    npx = "npx.cmd" if IS_WIN else "npx"
+    run([npm, "install", "--no-audit", "--no-fund"], cwd=RENDERER_DIR)
+    run([npx, "vite", "build"], cwd=RENDERER_DIR)
+
+    print("[4/4] Syncing plugin and slash commands across IDEs...")
+    plugin_target = Path.home() / ".gemini/config/plugins/storycutout"
+    plugin_target.parent.mkdir(parents=True, exist_ok=True)
+    copy_tree(REPO_DIR, plugin_target, {".venv", "node_modules", "renders", "out", ".git", "__pycache__"})
+
+    for rel in (".gemini/config/skills", ".codex/skills", ".claude/skills", ".cursor/skills"):
+        root = Path.home() / rel
+        root.mkdir(parents=True, exist_ok=True)
+        for sub in (REPO_DIR / "skills").iterdir():
+            if sub.is_dir():
+                copy_tree(sub, root / sub.name)
+
+    print("\nStoryCutout updated successfully!")
+
+
+if __name__ == "__main__":
+    main()
