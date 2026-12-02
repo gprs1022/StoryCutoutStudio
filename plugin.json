@@ -17,6 +17,7 @@
     "/storycutout to create a new 2D animated story video step-by-step",
     "/storycutout-voices to list and audition offline Hindi and English voices",
     "/storycutout-edit to open the localhost NLE Frame Editor at http://127.0.0.1:4321",
-    "/storycutout-export to render your project in Preview, Full HD, or 4K MP4"
+    "/storycutout-export to render your project in Preview, Full HD, or 4K MP4",
+    "/storycutout-mcp to generate AI scene clips via Comfy MCP and merge them in StoryCutout"
   ]
 }

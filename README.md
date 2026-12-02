@@ -84,6 +84,7 @@ chmod +x install.sh
 | `/storycutout-script` | Pick characters, aspect ratio (`9:16`, `16:9`, `1:1`), length, pitch voices, and generate `project.json` |
 | `/storycutout-edit` | Open the localhost NLE Browser Frame Editor (`http://127.0.0.1:4321`) |
 | `/storycutout-export` | Render your story in `preview`, `hd` (1080p), or `4k` (2160p) MP4 + SRT |
+| `/storycutout-mcp` | Generate AI scene images/video chunks via Remote/Local Comfy MCP & merge in StoryCutout |
 
 ---
 
