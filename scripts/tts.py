@@ -3,6 +3,7 @@ import argparse
 import hashlib
 import json
 import os
+import shutil
 import subprocess
 import tempfile
 import wave
@@ -69,10 +70,50 @@ def _lang_for_kokoro(voice_name: str, explicit_lang: str | None = None) -> str:
     return "en-us"
 
 
-def synthesize_line(cache_dir: Path, voice: str, text: str, speed: float = 1.0, lang: str | None = None) -> np.ndarray:
+def _find_ffmpeg() -> str:
+    sys_ff = shutil.which("ffmpeg")
+    if sys_ff:
+        return sys_ff
+    for base in (storycutout_home() / "renderer", Path(__file__).resolve().parents[1] / "renderer"):
+        nm = base / "node_modules" / "@remotion"
+        if nm.is_dir():
+            exe = "ffmpeg.exe" if os.name == "nt" else "ffmpeg"
+            for comp in nm.glob("compositor-*"):
+                cand = comp / exe
+                if cand.is_file():
+                    return str(cand)
+    try:
+        import imageio_ffmpeg
+        return imageio_ffmpeg.get_ffmpeg_exe()
+    except ImportError as exc:
+        raise FileNotFoundError("FFmpeg not found for pitch shifting.") from exc
+
+
+def _apply_pitch_shift(wav_path: Path, semitones: float) -> None:
+    """Shift pitch by semitones while preserving tempo via FFmpeg."""
+    factor = 2.0 ** (max(-10.0, min(10.0, semitones)) / 12.0)
+    tempo = 1.0 / factor
+    ff = _find_ffmpeg()
+    pitched = wav_path.with_name("pitched.wav")
+    afilter = f"asetrate={RATE}*{factor:.6f},aresample={RATE},atempo={tempo:.6f}"
+    subprocess.run(
+        [ff, "-hide_banner", "-loglevel", "error", "-y", "-i", str(wav_path), "-af", afilter, "-ar", str(RATE), "-ac", "1", str(pitched)],
+        check=True,
+    )
+    pitched.replace(wav_path)
+
+
+def synthesize_line(
+    cache_dir: Path,
+    voice: str,
+    text: str,
+    speed: float = 1.0,
+    lang: str | None = None,
+    pitch: float = 0.0,
+) -> np.ndarray:
     """Synthesize or load cached 24 kHz mono PCM16 samples for one dialogue line."""
     cache_dir.mkdir(parents=True, exist_ok=True)
-    job = {"voice": voice, "text": text, "speed": speed, "lang": lang}
+    job = {"voice": voice, "text": text, "speed": float(speed), "lang": lang, "pitch": float(pitch)}
     if voice.startswith("hi:"):
         from hindi_voices import PRESETS
         job["preset"] = PRESETS[voice]
@@ -108,6 +149,8 @@ def synthesize_line(cache_dir: Path, voice: str, text: str, speed: float = 1.0, 
                 job_file = Path(tmp) / "job.json"
                 job_file.write_text(json.dumps({"voice": voice, "text": text, "wav": str(dest)}), encoding="utf-8")
                 subprocess.run([*SPEECH_PS1, str(job_file)], check=True)
+            if abs(float(pitch)) > 0.05:
+                _apply_pitch_shift(dest, float(pitch))
             dest.replace(wav_path)
 
     with wave.open(str(wav_path), "rb") as reader:
@@ -132,7 +175,8 @@ def build_scene_audio(scene: dict, characters: dict, cache_dir: Path, out_wav: P
         char = characters[line["who"]]
         voice = line.get("voice") or char["voice"]
         speed = float(line.get("speed", char.get("speed", 1.0)))
-        samples = synthesize_line(cache_dir, voice, line["text"], speed=speed, lang=line.get("lang"))
+        pitch = float(line.get("pitch", char.get("pitch", 0.0)))
+        samples = synthesize_line(cache_dir, voice, line["text"], speed=speed, lang=line.get("lang"), pitch=pitch)
 
         # Trim leading/trailing silence slightly for crisp pacing
         active = np.flatnonzero(np.abs(samples.astype(np.int32)) > 120)

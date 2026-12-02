@@ -1,11 +1,14 @@
 export type AspectRatio = '9:16' | '16:9' | '1:1';
 export type QualityPreset = 'preview' | 'hd' | '4k';
 export type MouthShape = 'auto' | 'rest' | 'wide' | 'round' | 'open';
-export type PoseMood = 'idle' | 'happy' | 'pointing' | 'surprised';
+export type PoseMood = 'idle' | 'happy' | 'pointing' | 'surprised' | 'sad' | 'angry' | 'thinking';
+export type AmbientEffect = 'none' | 'rain' | 'snow' | 'stars' | 'fireflies' | 'sparkles';
 
 export interface CharacterConfig {
   name?: string;
   voice: string;
+  pitch?: number;
+  speed?: number;
   rig?: 'meera' | 'veer' | 'tara' | 'bolt' | 'sprite';
   sprite?: string;
   mouth?: [number, number];
@@ -27,8 +30,11 @@ export interface DialogueSegment {
 }
 
 export interface CharacterPlacement {
-  x?: number; // normalized 0..1 of canvas width
-  y?: number; // normalized 0..1 of canvas height
+  x?: number; // target X (0..1 of canvas width)
+  y?: number; // target Y (0..1 of canvas height)
+  fromX?: number; // optional starting X for walk/entry animation
+  fromY?: number; // optional starting Y
+  facing?: 'left' | 'right';
   scale?: number;
   pose?: PoseMood;
 }
@@ -44,6 +50,10 @@ export interface SceneData {
   id: string;
   title: string;
   sky?: string;
+  backdropSvg?: string; // relative path to SVG file or inline <svg...>
+  backgroundImage?: string; // relative path to PNG/JPG background
+  videoClip?: string; // relative path to MP4 video clip chunk
+  ambient?: AmbientEffect;
   duration: number;
   fps: number;
   audioFile?: string;

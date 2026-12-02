@@ -1,6 +1,6 @@
 ---
 name: storycutout
-description: StoryCutout — A Story to 2D Animation Agent Skill for Windows, macOS, and Linux. Turn stories into animated shorts (30s to 10m) across any IDE or LLM agent, with custom characters, offline Hindi/English voices, lip sync, subtitles, localhost frame editor, and up to 4K MP4 export.
+description: StoryCutout — A Story to 2D Animation Agent Skill for Windows, macOS, and Linux. Turn stories into animated shorts (30s to 10m) across any IDE or LLM agent, with dynamic story-driven scene visuals, custom characters, distinct offline Hindi/English voices, lip sync, subtitles, localhost frame editor, and up to 4K MP4 export.
 ---
 
 # StoryCutout Agent Skill
@@ -12,46 +12,26 @@ Use this skill whenever the user asks to create an animated 2D story video, anim
 Always prefer the globally installed runtime in `~/.storycutout/` (`%USERPROFILE%\.storycutout\` on Windows):
 - **Windows Python:** `& "$env:USERPROFILE\.storycutout\venv\Scripts\python.exe"`
 - **macOS / Linux Python:** `"$HOME/.storycutout/venv/bin/python"`
-- **Skill scripts:** `<skill-dir>/scripts/studio.py`
-
-To list all available voices (Kokoro-82M Hindi/English, eSpeak NG Hindi presets, and Windows SAPI on Windows):
-```bash
-# macOS / Linux
-"$HOME/.storycutout/venv/bin/python" "<skill-dir>/scripts/studio.py" voices
-```
-```powershell
-# Windows
-& "$env:USERPROFILE\.storycutout\venv\Scripts\python.exe" "<skill-dir>\scripts\studio.py" voices
-```
+- **Skill scripts:** `~/.storycutout/scripts/studio.py` (or `<skill-dir>/scripts/studio.py`)
 
 ## Guided Interactive Workflow (Follow in Order)
 
-When the user starts a new video in any folder, walk them through these choices concisely (or use defaults they already specified):
-
-1. **Characters:**
-   - Built-in expressive SVG rigs: `meera` (female), `veer` (male), `tara`, `bolt`
-   - Or custom transparent PNG/SVG sprites in the user's current workspace (set `"rig": "sprite"`, `"sprite": "assets/char.png"`, `"mouth": [0.5, 0.48]`).
-2. **Aspect Ratio:**
-   - `9:16` Vertical (Shorts / Reels)
-   - `16:9` Landscape (YouTube)
-   - `1:1` Square
-3. **Target Length (`30s` to `10m`):**
-   - Budget ~130–145 spoken words per minute. Split longer stories into 10–25 second scenes (`scenes[]`) so each chunk renders fast and stays cached.
-4. **Voices:**
-   - **Recommended Offline Hindi:** `kokoro:hf_alpha`, `kokoro:hf_beta`, `kokoro:hm_omega`, `kokoro:hm_psi`
-   - **Recommended Offline English:** `kokoro:af_heart`, `kokoro:af_bella`, `kokoro:am_adam`, `kokoro:am_michael`
-   - **Lightweight Hindi Fallback:** `hi:veer`, `hi:aman`, `hi:kabir`, `hi:meera`, `hi:asha`, `hi:diya`, `hi:golu`, `hi:pihu`, `hi:chiku`
-5. **Write `project.json` in Current Workspace:**
-   - Save `<workspace>/project.json` with `title`, `aspect`, `quality`, `fps` (`30`), `characters`, and `scenes` (`id`, `title`, `sky`, `camera`, `cast`, `placements`, `lines` with `who` and `text`, `mouthOverrides`).
-   - Omit `seconds` so `studio.py` auto-fits each scene to its synthesized speech duration without overflow.
-6. **Optional Localhost Frame Editor (`/edit`):**
-   - Launch the NLE browser editor at `http://127.0.0.1:4321` so the user can scrub frames, edit character positions/poses, camera zoom, mouth overrides, and subtitles:
-   ```bash
-   python "<skill-dir>/scripts/studio.py" edit project.json --out renders
-   ```
-7. **Export Quality (`/export`):**
-   - Ask the user which quality to render: `preview` (fast draft), `hd` (1080p), or `4k` (2160p).
-   ```bash
-   python "<skill-dir>/scripts/studio.py" render project.json --quality hd --aspect 9:16 --out renders
-   ```
-   - Verify the output MP4 and SRT paths and report duration, resolution, and frame count.
+1. **Characters & Distinct Voices:**
+   - Built-in expressive SVG rigs: `meera` (female), `veer` (male), `tara`, `bolt`, or custom PNG/SVG sprites (`"rig": "sprite"`, `"sprite": "assets/char.png"`, `"mouth": [0.5, 0.48]`).
+   - **Always assign a distinct voice per character** using `voice` + `pitch` (semitones: `-5` to `+6`) + `speed` (`0.85` to `1.20`):
+     - Female Warm: `kokoro:hf_alpha`, `pitch: 0.0` | Young Girl: `kokoro:hf_beta`, `pitch: 3.5`, `speed: 1.06`
+     - Male Hero: `kokoro:hm_psi`, `pitch: 0.0` | Elder / Narrator: `kokoro:hm_omega`, `pitch: -2.5`, `speed: 0.92`
+     - Child Role: `kokoro:hf_beta` or `kokoro:hm_psi`, `pitch: 4.5`, `speed: 1.08`
+     - Villain / Monster: `kokoro:hm_omega`, `pitch: -4.5`, `speed: 0.90`
+2. **Aspect Ratio & Length (`30s` to `10m`):**
+   - `9:16` Vertical (Reels/Shorts), `16:9` Landscape (YouTube), or `1:1` Square.
+   - Budget ~135 spoken words/min, split into 10–25s `scenes[]` chunks.
+3. **Dynamic Story-Driven Visuals (CRITICAL — Never Use One Static Background):**
+   - For **every scene**, generate a custom story-specific layered SVG file (e.g., `assets/bg_scene1.svg`, `assets/bg_scene2.svg` matching the scene's exact setting: forest, village, school, space, kitchen, palace, etc.) and set `"backdropSvg": "assets/bg_scene1.svg"`!
+   - Or if using AI-generated images / Remote Comfy MCP (`Comfy-Org/comfy-mcp`), set `"backgroundImage": "assets/bg_scene1.png"` or `"videoClip": "assets/clip1.mp4"`.
+   - Set `"ambient"` (`"none"`, `"rain"`, `"snow"`, `"stars"`, `"fireflies"`, `"sparkles"`) to match the scene mood.
+   - Use dynamic acting in `placements`: `"fromX"` → `"x"` (walk-in/approach), `"facing": "left" | "right"`, and `"pose"` (`"idle"`, `"happy"`, `"pointing"`, `"surprised"`, `"sad"`, `"angry"`, `"thinking"`).
+4. **Write `project.json` in Current Workspace & Render / Edit:**
+   - Omit `seconds` so `studio.py` auto-fits each scene to its synthesized speech duration.
+   - Launch NLE Frame Editor at `http://127.0.0.1:4321` (`studio.py edit project.json --out renders`) for Split, Trim, Reorder, Pose, and Subtitle edits.
+   - Export final video (`studio.py render project.json --quality <preview|hd|4k> --aspect <9:16|16:9|1:1> --out renders`).

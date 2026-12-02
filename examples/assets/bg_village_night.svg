@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1920">
+  <defs>
+    <linearGradient id="nSky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#090D16"/>
+      <stop offset="55%" stop-color="#1E1B4B"/>
+      <stop offset="100%" stop-color="#4338CA"/>
+    </linearGradient>
+    <radialGradient id="lantern" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FDE047" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#F59E0B" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1080" height="1920" fill="url(#nSky)"/>
+  <!-- Moon -->
+  <circle cx="820" cy="300" r="95" fill="#FEF3C7"/>
+  <circle cx="855" cy="275" r="85" fill="#131632"/>
+  <!-- Hills -->
+  <path d="M0 1060 Q320 940 680 1040 T1080 1010 L1080 1920 L0 1920 Z" fill="#1E293B"/>
+  <!-- Village Hut -->
+  <rect x="130" y="960" width="380" height="360" rx="12" fill="#451A03"/>
+  <polygon points="80,980 320,780 560,980" fill="#78350F"/>
+  <rect x="260" y="1120" width="110" height="200" rx="8" fill="#291205"/>
+  <rect x="170" y="1040" width="75" height="75" rx="8" fill="#FDE047"/>
+  <!-- Lantern Glow -->
+  <circle cx="525" cy="1080" r="140" fill="url(#lantern)"/>
+  <circle cx="525" cy="1080" r="18" fill="#FEF08A"/>
+  <!-- Ground -->
+  <rect x="0" y="1310" width="1080" height="610" fill="#0F172A"/>
+</svg>

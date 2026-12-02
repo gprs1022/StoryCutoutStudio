@@ -1,0 +1,39 @@
+execution:
+  mode: auto # auto | local_cpu | local_gpu | remote_mcp
+  prefer_local: true
+  allow_remote: true
+  require_approval_for_paid_jobs: true
+
+local_cpu:
+  animation_engine: remotion_2d
+  tts_engine: kokoro_onnx
+  renderer: ffmpeg
+  concurrency: 2
+
+local_gpu:
+  models:
+    - animatediff-sd15
+    - ltx-video-2b-distilled
+    - wan-2.1-1.3b
+  low_vram: true
+  working_resolution: 480p
+
+remote_mcp:
+  enabled: true
+  provider: comfy-mcp # https://github.com/Comfy-Org/comfy-mcp or https://cloud.comfy.org/mcp
+  models:
+    - wan-2.2
+    - ltx-2
+    - tooncrafter
+  async_jobs: true
+
+fallback:
+  remote_on_memory_error: true
+  procedural_animation: true
+  resume_failed_scenes: true
+
+output:
+  resolution: 1080p
+  upscale_to_4k: optional
+  fps: 30
+  format: mp4

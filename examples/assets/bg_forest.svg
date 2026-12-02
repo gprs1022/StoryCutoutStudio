@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1920">
+  <defs>
+    <linearGradient id="fSky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#134E4A"/>
+      <stop offset="55%" stop-color="#2DD4BF"/>
+      <stop offset="100%" stop-color="#FEF08A"/>
+    </linearGradient>
+    <linearGradient id="sunBeam" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FEF9C3" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#FEF9C3" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="1080" height="1920" fill="url(#fSky)"/>
+  <polygon points="750,0 1080,0 520,1450 180,1450" fill="url(#sunBeam)"/>
+  <!-- Distant Trees -->
+  <g fill="#115E59" opacity="0.75">
+    <rect x="60" y="650" width="45" height="750"/><circle cx="82" cy="610" r="140"/>
+    <rect x="330" y="590" width="50" height="810"/><circle cx="355" cy="540" r="160"/>
+    <rect x="680" y="620" width="48" height="780"/><circle cx="704" cy="580" r="150"/>
+    <rect x="930" y="640" width="52" height="760"/><circle cx="956" cy="590" r="155"/>
+  </g>
+  <!-- Foreground Trees -->
+  <g fill="#064E3B">
+    <rect x="-10" y="480" width="90" height="960"/><circle cx="40" cy="430" r="185"/>
+    <rect x="990" y="490" width="100" height="950"/><circle cx="1040" cy="440" r="190"/>
+  </g>
+  <!-- Forest Floor & Path -->
+  <path d="M0 1320 Q540 1250 1080 1330 L1080 1920 L0 1920 Z" fill="#14532D"/>
+  <path d="M380 1920 Q520 1560 560 1300 L640 1300 Q690 1580 860 1920 Z" fill="#A16207" opacity="0.7"/>
+  <!-- Bushes -->
+  <circle cx="160" cy="1360" r="95" fill="#166534"/>
+  <circle cx="910" cy="1380" r="110" fill="#166534"/>
+</svg>

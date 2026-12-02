@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Player, PlayerRef } from '@remotion/player';
 import { StoryScene } from '../StoryScene';
-import { AspectRatio, DIMENSIONS, MouthShape, PoseMood, QualityPreset, StoryProject } from '../types';
+import { AmbientEffect, AspectRatio, DIMENSIONS, MouthShape, PoseMood, QualityPreset, StoryProject } from '../types';
 
 type InspectorTab = 'scene' | 'character' | 'subtitles';
 
@@ -255,6 +255,21 @@ export const FrameEditor: React.FC = () => {
     setStatus('Deleted scene');
   };
 
+  const moveScene = (dir: -1 | 1) => {
+    const target = sceneIdx + dir;
+    if (target < 0 || target >= project.scenes.length) return;
+    setProject((prev) => {
+      if (!prev) return prev;
+      const next = [...prev.scenes];
+      const [item] = next.splice(sceneIdx, 1);
+      next.splice(target, 0, item);
+      return { ...prev, scenes: next };
+    });
+    setSceneIdx(target);
+    setFrame(0);
+    setStatus(`Moved scene to position ${target + 1}`);
+  };
+
   const scrubFromPointer = (clientX: number) => {
     if (!trackAreaRef.current) return;
     const rect = trackAreaRef.current.getBoundingClientRect();
@@ -474,6 +489,39 @@ export const FrameEditor: React.FC = () => {
                     <span style={{ fontSize: 12, color: '#94a3b8', fontFamily: 'monospace' }}>{scene.sky || '#352C5A'}</span>
                   </div>
                 </label>
+                <label style={labelStyle}>
+                  Ambient Effect
+                  <select
+                    value={scene.ambient || 'none'}
+                    onChange={(e) => updateScene((s) => ({ ...s, ambient: e.target.value as AmbientEffect }))}
+                    style={inputStyle}
+                  >
+                    <option value="none">None</option>
+                    <option value="fireflies">Fireflies</option>
+                    <option value="stars">Stars</option>
+                    <option value="rain">Rain</option>
+                    <option value="snow">Snow</option>
+                    <option value="sparkles">Sparkles</option>
+                  </select>
+                </label>
+                <label style={labelStyle}>
+                  Background Image / SVG Path
+                  <input
+                    placeholder="assets/bg_scene1.svg or .png"
+                    value={scene.backgroundImage || scene.backdropSvg || ''}
+                    onChange={(e) => updateScene((s) => ({ ...s, backgroundImage: e.target.value || undefined, backdropSvg: undefined }))}
+                    style={inputStyle}
+                  />
+                </label>
+                <label style={labelStyle}>
+                  External Video Clip Path (MP4)
+                  <input
+                    placeholder="assets/clip1.mp4"
+                    value={scene.videoClip || ''}
+                    onChange={(e) => updateScene((s) => ({ ...s, videoClip: e.target.value || undefined }))}
+                    style={inputStyle}
+                  />
+                </label>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
                   <label style={labelStyle}>
                     Zoom Start
@@ -531,6 +579,39 @@ export const FrameEditor: React.FC = () => {
                     ))}
                   </select>
                 </label>
+                <label style={labelStyle}>
+                  Ambient Effect
+                  <select
+                    value={scene.ambient || 'none'}
+                    onChange={(e) => updateScene((s) => ({ ...s, ambient: e.target.value as AmbientEffect }))}
+                    style={inputStyle}
+                  >
+                    <option value="none">None</option>
+                    <option value="fireflies">Fireflies</option>
+                    <option value="stars">Stars</option>
+                    <option value="rain">Rain</option>
+                    <option value="snow">Snow</option>
+                    <option value="sparkles">Sparkles</option>
+                  </select>
+                </label>
+                <label style={labelStyle}>
+                  Background Image / SVG Path
+                  <input
+                    placeholder="assets/bg_scene1.svg or .png"
+                    value={scene.backgroundImage || scene.backdropSvg || ''}
+                    onChange={(e) => updateScene((s) => ({ ...s, backgroundImage: e.target.value || undefined, backdropSvg: undefined }))}
+                    style={inputStyle}
+                  />
+                </label>
+                <label style={labelStyle}>
+                  External Video Clip Path (MP4)
+                  <input
+                    placeholder="assets/clip1.mp4"
+                    value={scene.videoClip || ''}
+                    onChange={(e) => updateScene((s) => ({ ...s, videoClip: e.target.value || undefined }))}
+                    style={inputStyle}
+                  />
+                </label>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
                   <label style={labelStyle}>
                     Pos X ({(placement.x ?? 0.5).toFixed(2)})
@@ -584,6 +665,39 @@ export const FrameEditor: React.FC = () => {
                     />
                   </label>
                   <label style={labelStyle}>
+                    From X ({(placement.fromX ?? placement.x ?? 0.5).toFixed(2)})
+                    <input
+                      type="range"
+                      min={0.05}
+                      max={0.95}
+                      step={0.01}
+                      value={placement.fromX ?? placement.x ?? 0.5}
+                      onChange={(e) =>
+                        updateScene((s) => ({
+                          ...s,
+                          placements: { ...s.placements, [activeChar]: { ...placement, fromX: Number(e.target.value) } },
+                        }))
+                      }
+                      style={{ width: '100%' }}
+                    />
+                  </label>
+                  <label style={labelStyle}>
+                    Facing Direction
+                    <select
+                      value={placement.facing ?? 'right'}
+                      onChange={(e) =>
+                        updateScene((s) => ({
+                          ...s,
+                          placements: { ...s.placements, [activeChar]: { ...placement, facing: e.target.value as 'left' | 'right' } },
+                        }))
+                      }
+                      style={inputStyle}
+                    >
+                      <option value="right">Right</option>
+                      <option value="left">Left</option>
+                    </select>
+                  </label>
+                  <label style={labelStyle}>
                     Pose
                     <select
                       value={placement.pose ?? 'idle'}
@@ -599,6 +713,9 @@ export const FrameEditor: React.FC = () => {
                       <option value="happy">Happy</option>
                       <option value="pointing">Pointing</option>
                       <option value="surprised">Surprised</option>
+                      <option value="sad">Sad</option>
+                      <option value="angry">Angry</option>
+                      <option value="thinking">Thinking</option>
                     </select>
                   </label>
                 </div>
@@ -720,6 +837,12 @@ export const FrameEditor: React.FC = () => {
               Trim End ]
             </button>
             <span style={{ color: '#334155' }}>|</span>
+            <button onClick={() => moveScene(-1)} style={btnTransport} title="Move scene left">
+              ◀ Move
+            </button>
+            <button onClick={() => moveScene(1)} style={btnTransport} title="Move scene right">
+              Move ▶
+            </button>
             <button onClick={duplicateScene} style={btnTransport} title="Duplicate active scene">
               Duplicate
             </button>

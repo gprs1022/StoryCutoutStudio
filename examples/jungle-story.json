@@ -1,0 +1,62 @@
+{
+  "title": "जादुई जंगल की कहानी",
+  "aspect": "9:16",
+  "quality": "preview",
+  "fps": 30,
+  "characters": {
+    "meera": {
+      "name": "मीरा",
+      "voice": "kokoro:hf_alpha",
+      "pitch": 0.0,
+      "speed": 1.0,
+      "rig": "meera"
+    },
+    "golu": {
+      "name": "गोलू (बच्चा)",
+      "voice": "kokoro:hm_psi",
+      "pitch": 4.5,
+      "speed": 1.08,
+      "rig": "bolt"
+    },
+    "dadaji": {
+      "name": "दादाजी",
+      "voice": "kokoro:hm_omega",
+      "pitch": -3.5,
+      "speed": 0.90,
+      "rig": "veer"
+    }
+  },
+  "scenes": [
+    {
+      "id": "forest-entry",
+      "title": "जादुई जंगल",
+      "backdropSvg": "assets/bg_forest.svg",
+      "ambient": "fireflies",
+      "camera": { "zoomStart": 1.0, "zoomEnd": 1.06, "panX": 0, "panY": 0 },
+      "cast": ["meera", "golu"],
+      "placements": {
+        "meera": { "fromX": 0.12, "x": 0.30, "y": 0.61, "facing": "right", "scale": 1.0, "pose": "pointing" },
+        "golu": { "fromX": 0.88, "x": 0.68, "y": 0.64, "facing": "left", "scale": 0.84, "pose": "happy" }
+      },
+      "lines": [
+        { "who": "meera", "text": "देखो गोलू! इस जादुई जंगल में जुगनू चमक रहे हैं।" },
+        { "who": "golu", "text": "वाह दीदी! यह तो बहुत सुंदर जगह है!" }
+      ]
+    },
+    {
+      "id": "village-wisdom",
+      "title": "दादाजी की सीख",
+      "backdropSvg": "assets/bg_village_night.svg",
+      "ambient": "stars",
+      "camera": { "zoomStart": 1.04, "zoomEnd": 1.0, "panX": 0, "panY": 0 },
+      "cast": ["dadaji", "golu"],
+      "placements": {
+        "dadaji": { "x": 0.32, "y": 0.60, "facing": "right", "scale": 1.04, "pose": "thinking" },
+        "golu": { "x": 0.68, "y": 0.64, "facing": "left", "scale": 0.84, "pose": "idle" }
+      },
+      "lines": [
+        { "who": "dadaji", "text": "बेटा, जो दूसरों की मदद करता है, वही सच्चा हीरो होता है।" }
+      ]
+    }
+  ]
+}

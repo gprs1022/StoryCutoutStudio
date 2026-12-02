@@ -73,17 +73,26 @@ def resolve_project(project_path: Path, out: Path, aspect: str | None = None, qu
     resolved_quality = quality or data.get("quality", "hd")
     fps = int(data.get("fps", 30))
 
+    def _stage_file(rel_or_abs: str | None) -> str | None:
+        if not rel_or_abs:
+            return None
+        s = rel_or_abs.strip()
+        if s.startswith("<svg") or s.startswith("http") or s.startswith("data:"):
+            return rel_or_abs
+        src_file = (root / s).resolve()
+        if src_file.is_file():
+            dst_file = assets_out / src_file.name
+            shutil.copy2(src_file, dst_file)
+            return f"assets/{src_file.name}"
+        return rel_or_abs
+
     # Copy any local sprite files into out/assets so the editor & renderer can serve them cleanly
     assets_out = out / "assets"
     assets_out.mkdir(exist_ok=True)
     characters = json.loads(json.dumps(data["characters"]))
     for cid, char in characters.items():
         if char.get("sprite"):
-            src_sprite = (root / char["sprite"]).resolve()
-            if src_sprite.is_file():
-                dst_sprite = assets_out / src_sprite.name
-                shutil.copy2(src_sprite, dst_sprite)
-                char["sprite"] = f"assets/{src_sprite.name}"
+            char["sprite"] = _stage_file(char["sprite"])
 
     resolved_scenes = []
     for idx, scene in enumerate(data["scenes"]):
@@ -96,6 +105,10 @@ def resolve_project(project_path: Path, out: Path, aspect: str | None = None, qu
             "id": sid,
             "title": scene.get("title", f"Scene {idx + 1}"),
             "sky": scene.get("sky", "#352C5A"),
+            "backdropSvg": _stage_file(scene.get("backdropSvg")),
+            "backgroundImage": _stage_file(scene.get("backgroundImage")),
+            "videoClip": _stage_file(scene.get("videoClip")),
+            "ambient": scene.get("ambient", "none"),
             "duration": audio_info["duration"],
             "fps": fps,
             "audioFile": wav_rel,
@@ -143,7 +156,7 @@ def render_project(project_path: Path, out: Path, quality: str = "hd", aspect: s
     render_chars = json.loads(json.dumps(resolved["characters"]))
     for char in render_chars.values():
         if char.get("sprite") and char["sprite"].startswith("assets/"):
-            char["sprite"] = f"/_job_{job_tag}/{char['sprite']}"
+            char["sprite"] = f"_job_{job_tag}/{char['sprite']}"
 
     chunk_files = []
     subs = []
@@ -164,6 +177,10 @@ def render_project(project_path: Path, out: Path, quality: str = "hd", aspect: s
 
                 scene_for_render = dict(scene)
                 scene_for_render.pop("audioFile", None)  # Mux continuous WAV at the end for gapless audio
+                for asset_key in ("backdropSvg", "backgroundImage", "videoClip"):
+                    val = scene_for_render.get(asset_key)
+                    if isinstance(val, str) and val.startswith("assets/"):
+                        scene_for_render[asset_key] = f"_job_{job_tag}/{val}"
 
                 payload = {
                     "project": {"aspect": aspect_key, "quality": quality, "fps": fps, "characters": render_chars},
