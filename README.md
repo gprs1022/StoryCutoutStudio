@@ -11,6 +11,17 @@
 
 ---
 
+## Why StoryCutout? (Core USPs)
+
+1. **Zero-GPU, \$0-Cost 4K Rendering:** Renders crisp **9:16, 16:9, and 1:1** videos up to **4K MP4** 100% locally on a standard laptop CPU — no expensive cloud credits or RTX GPU required.
+2. **100% Character Consistency (30s to 10m):** Preserves exact character looks, outfits, and voices across **10-minute multi-scene stories** using hash-cached chunk rendering.
+3. **Dynamic Story-Driven Visuals:** Every scene adapts to the story with custom per-scene SVG/image backgrounds, Ken Burns camera motion, ambient particles (`fireflies`, `rain`, `stars`, `snow`, `sparkles`), character walk-ins (`fromX → x`), `facing`, and 7 facial expressions.
+4. **Offline Hindi & English Multi-Character Voices:** Powered by **Kokoro-82M** (`kokoro-onnx`) with per-character **pitch & speed** shifting — turning 4 neural Hindi voices into **12+ distinct character voices** (child, elder, hero, villain, narrator) with zero API cost.
+5. **Built-In Localhost NLE Frame Editor (`http://127.0.0.1:4321`):** Visually scrub every frame on a multi-track audio waveform timeline with **`Split`**, **`Trim Start/End`**, **`Move`**, lip-sync keyframe overrides, and live subtitle editing before final export.
+6. **Cross-Platform, Multi-IDE & Hybrid MCP Ready:** One-command setup (`python install storycutout`) across **Windows, macOS, and Linux** for **Antigravity, Codex, Claude Code, and Cursor** — plus `/storycutout-mcp` to pull AI video clips from Remote Comfy MCP (`Wan`, `LTX-Video`, `ToonCrafter`) and merge them seamlessly.
+
+---
+
 ## Key Features (v2.1)
 
 * **Dynamic Story-Driven Visuals:** Every scene renders its own story-specific **`backdropSvg`** (agent-generated 4K vector art), **`backgroundImage`** (with Ken Burns zoom/pan), or **`videoClip`** (external / Remote MCP MP4 clips), plus ambient particles (`fireflies`, `stars`, `rain`, `snow`, `sparkles`).
