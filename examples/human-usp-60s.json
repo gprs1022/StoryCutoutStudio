@@ -1,0 +1,131 @@
+{
+  "title": "StoryCutout — 60s Feature & USP Showcase",
+  "aspect": "16:9",
+  "quality": "hd",
+  "fps": 30,
+  "characters": {
+    "ananya": {
+      "name": "Ananya",
+      "voice": "kokoro:af_bella",
+      "pitch": 1.0,
+      "speed": 0.98,
+      "rig": "sprite",
+      "sprite": "assets/human_ananya.svg",
+      "mouth": [0.5, 0.31]
+    },
+    "rohan": {
+      "name": "Rohan",
+      "voice": "kokoro:am_michael",
+      "pitch": -0.5,
+      "speed": 0.98,
+      "rig": "sprite",
+      "sprite": "assets/human_rohan.svg",
+      "mouth": [0.5, 0.31]
+    },
+    "ananya_hi": {
+      "name": "अनन्या",
+      "voice": "kokoro:hf_alpha",
+      "pitch": 1.2,
+      "speed": 0.97,
+      "rig": "sprite",
+      "sprite": "assets/human_ananya.svg",
+      "mouth": [0.5, 0.31]
+    }
+  },
+  "scenes": [
+    {
+      "id": "scene-1-hook",
+      "title": "1. Zero-GPU, $0-Cost 4K Video",
+      "backdropSvg": "assets/bg_launch_intro.svg",
+      "ambient": "sparkles",
+      "camera": { "zoomStart": 1.0, "zoomEnd": 1.05, "panX": 0, "panY": 0 },
+      "cast": ["ananya", "rohan"],
+      "placements": {
+        "ananya": { "fromX": 0.16, "x": 0.34, "y": 0.56, "facing": "right", "scale": 1.08 },
+        "rohan": { "fromX": 0.84, "x": 0.66, "y": 0.56, "facing": "left", "scale": 1.08 }
+      },
+      "lines": [
+        { "who": "ananya", "text": "Hi! Welcome to StoryCutout, the open-source AI agent skill that turns your stories into 4K animated videos right on your laptop." },
+        { "who": "rohan", "text": "And the best part? You don't need an expensive graphics card. It runs 100 percent locally on your CPU at zero cost!" }
+      ]
+    },
+    {
+      "id": "scene-2-consistency",
+      "title": "2. 100% Character Consistency (30s to 10m)",
+      "backdropSvg": "assets/bg_forest.svg",
+      "ambient": "fireflies",
+      "camera": { "zoomStart": 1.0, "zoomEnd": 1.06, "panX": 0, "panY": 0 },
+      "cast": ["ananya", "rohan"],
+      "placements": {
+        "ananya": { "fromX": 0.22, "x": 0.36, "y": 0.56, "facing": "right", "scale": 1.08 },
+        "rohan": { "fromX": 0.78, "x": 0.64, "y": 0.56, "facing": "left", "scale": 1.08 }
+      },
+      "lines": [
+        { "who": "rohan", "text": "Pure generative AI often breaks character faces after just five seconds." },
+        { "who": "ananya", "text": "StoryCutout keeps your characters, outfits, and expressions completely consistent across ten-minute multi-scene stories!" }
+      ]
+    },
+    {
+      "id": "scene-3-dynamic-visuals",
+      "title": "3. Dynamic Story-Driven Visuals",
+      "backdropSvg": "assets/bg_village_night.svg",
+      "ambient": "stars",
+      "camera": { "zoomStart": 1.04, "zoomEnd": 1.0, "panX": 0, "panY": 0 },
+      "cast": ["ananya", "rohan"],
+      "placements": {
+        "ananya": { "x": 0.35, "y": 0.56, "facing": "right", "scale": 1.08 },
+        "rohan": { "x": 0.65, "y": 0.56, "facing": "left", "scale": 1.08 }
+      },
+      "lines": [
+        { "who": "ananya", "text": "Every scene adapts to your plot with custom layered backgrounds, ambient fireflies or stars, smooth camera pans, and walk-in acting." }
+      ]
+    },
+    {
+      "id": "scene-4-sweet-hindi",
+      "title": "4. Sweet Offline Hindi & English Voices",
+      "backdropSvg": "assets/bg_forest.svg",
+      "ambient": "fireflies",
+      "camera": { "zoomStart": 1.0, "zoomEnd": 1.05, "panX": 0, "panY": 0 },
+      "cast": ["ananya_hi", "rohan"],
+      "placements": {
+        "ananya_hi": { "x": 0.35, "y": 0.56, "facing": "right", "scale": 1.08 },
+        "rohan": { "x": 0.65, "y": 0.56, "facing": "left", "scale": 1.08 }
+      },
+      "lines": [
+        { "who": "ananya_hi", "text": "ऑफलाइन कोकोरो आवाज़ों और पिच कंट्रोल के साथ, आप हिंदी और इंग्लिश दोनों में बेहद प्यारी आवाज़ें बना सकते हैं।" },
+        { "who": "rohan", "text": "Every character gets a distinct voice, automatic lip sync, and perfectly timed SRT subtitles!" }
+      ]
+    },
+    {
+      "id": "scene-5-nle-editor",
+      "title": "5. Built-In NLE Frame Editor",
+      "backdropSvg": "assets/bg_launch_studio.svg",
+      "ambient": "sparkles",
+      "camera": { "zoomStart": 1.02, "zoomEnd": 1.0, "panX": 0, "panY": 0 },
+      "cast": ["ananya", "rohan"],
+      "placements": {
+        "ananya": { "x": 0.17, "y": 0.62, "facing": "right", "scale": 0.94 },
+        "rohan": { "x": 0.83, "y": 0.62, "facing": "left", "scale": 0.94 }
+      },
+      "lines": [
+        { "who": "rohan", "text": "Need fine control? Open the built-in browser editor at localhost 4321 to split, trim, reorder clips, and preview every frame." }
+      ]
+    },
+    {
+      "id": "scene-6-cta",
+      "title": "6. Multi-IDE & Hybrid MCP Ready",
+      "backdropSvg": "assets/bg_launch_intro.svg",
+      "ambient": "stars",
+      "camera": { "zoomStart": 1.0, "zoomEnd": 1.05, "panX": 0, "panY": 0 },
+      "cast": ["ananya", "rohan"],
+      "placements": {
+        "ananya": { "x": 0.35, "y": 0.56, "facing": "right", "scale": 1.08 },
+        "rohan": { "x": 0.65, "y": 0.56, "facing": "left", "scale": 1.08 }
+      },
+      "lines": [
+        { "who": "ananya", "text": "It works across Antigravity, Codex, Claude Code, and Cursor on Windows, macOS, and Linux — with optional Comfy MCP support." },
+        { "who": "rohan", "text": "Clone StoryCutoutStudio on GitHub, run python install storycutout, and bring your stories to life today!" }
+      ]
+    }
+  ]
+}

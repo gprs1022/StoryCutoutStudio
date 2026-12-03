@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 420">
+  <defs>
+    <linearGradient id="aSkin" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#F7C9A6"/>
+      <stop offset="100%" stop-color="#E7AC84"/>
+    </linearGradient>
+    <linearGradient id="aHair" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#2D1E2F"/>
+      <stop offset="100%" stop-color="#1A111C"/>
+    </linearGradient>
+    <linearGradient id="aCoat" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#E16B52"/>
+      <stop offset="100%" stop-color="#B84733"/>
+    </linearGradient>
+  </defs>
+  <!-- Back Hair -->
+  <path d="M122 92 C110 155, 114 215, 132 238 L228 238 C246 215, 250 155, 238 92 C228 40, 132 40, 122 92 Z" fill="url(#aHair)"/>
+  <!-- Torso & Blazer -->
+  <path d="M108 212 C112 184, 145 174, 180 174 C215 174, 248 184, 252 212 L264 360 L96 360 Z" fill="url(#aCoat)"/>
+  <!-- Inner Top -->
+  <path d="M154 176 L180 238 L206 176 Z" fill="#FFF7ED"/>
+  <!-- Blazer Lapels -->
+  <polygon points="146,178 180,255 162,262 132,210" fill="#9E3B29"/>
+  <polygon points="214,178 180,255 198,262 228,210" fill="#9E3B29"/>
+  <!-- Arms & Hands -->
+  <path d="M108 205 C88 240, 86 290, 96 325 L118 320 C112 285, 114 248, 126 220 Z" fill="#C9523B"/>
+  <path d="M252 205 C272 240, 274 290, 264 325 L242 320 C248 285, 246 248, 234 220 Z" fill="#C9523B"/>
+  <circle cx="107" cy="330" r="13" fill="url(#aSkin)"/>
+  <circle cx="253" cy="330" r="13" fill="url(#aSkin)"/>
+  <!-- Legs -->
+  <rect x="136" y="355" width="32" height="58" rx="14" fill="#1E293B"/>
+  <rect x="192" y="355" width="32" height="58" rx="14" fill="#1E293B"/>
+  <!-- Neck -->
+  <rect x="165" y="148" width="30" height="34" rx="12" fill="#DDA079"/>
+  <!-- Ears & Earrings -->
+  <ellipse cx="134" cy="108" rx="8" ry="13" fill="#E3A57E"/>
+  <ellipse cx="226" cy="108" rx="8" ry="13" fill="#E3A57E"/>
+  <circle cx="134" cy="123" r="4" fill="#FBBF24"/>
+  <circle cx="226" cy="123" r="4" fill="#FBBF24"/>
+  <!-- Face -->
+  <path d="M136 96 C136 56, 224 56, 224 96 C224 134, 204 156, 180 156 C156 156, 136 134, 136 96 Z" fill="url(#aSkin)"/>
+  <!-- Cheek Blush -->
+  <ellipse cx="154" cy="116" rx="11" ry="6" fill="#F43F5E" opacity="0.22"/>
+  <ellipse cx="206" cy="116" rx="11" ry="6" fill="#F43F5E" opacity="0.22"/>
+  <!-- Eyebrows -->
+  <path d="M150 84 Q162 79 173 83" stroke="#2D1E2F" stroke-width="3.2" fill="none" stroke-linecap="round"/>
+  <path d="M187 83 Q198 79 210 84" stroke="#2D1E2F" stroke-width="3.2" fill="none" stroke-linecap="round"/>
+  <!-- Expressive Human Eyes -->
+  <ellipse cx="162" cy="98" rx="10" ry="7.5" fill="#FFFFFF"/>
+  <ellipse cx="198" cy="98" rx="10" ry="7.5" fill="#FFFFFF"/>
+  <circle cx="163" cy="98" r="5.5" fill="#4A2C2A"/>
+  <circle cx="199" cy="98" r="5.5" fill="#4A2C2A"/>
+  <circle cx="163" cy="98" r="2.8" fill="#0F172A"/>
+  <circle cx="199" cy="98" r="2.8" fill="#0F172A"/>
+  <circle cx="165" cy="96" r="1.8" fill="#FFFFFF"/>
+  <circle cx="201" cy="96" r="1.8" fill="#FFFFFF"/>
+  <path d="M151 96 Q162 89 173 96" stroke="#1A111C" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+  <path d="M187 96 Q198 89 209 96" stroke="#1A111C" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+  <!-- Nose -->
+  <path d="M180 98 L177 113 Q180 116 184 113" stroke="#C98862" stroke-width="2" fill="none" stroke-linecap="round"/>
+  <!-- Front Hair Bangs -->
+  <path d="M132 95 C135 52, 225 52, 228 95 C215 70, 192 64, 178 78 C164 64, 142 72, 132 95 Z" fill="url(#aHair)"/>
+</svg>

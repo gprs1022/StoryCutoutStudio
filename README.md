@@ -9,6 +9,17 @@
   Turn your stories into animated shorts (30s to 10m) inside any IDE or AI agent — with dynamic story-driven visuals, custom characters, distinct offline Hindi & English voices, lip sync, subtitles, a localhost NLE frame editor, and up to 4K MP4 export.
 </p>
 
+<p align="center">
+  <a href="https://www.agensi.io/skills/storycutout"><strong>View on Agensi.io</strong></a> ·
+  <a href="https://github.com/gprs1022/StoryCutoutStudio"><strong>GitHub Repository</strong></a>
+</p>
+
+## Demo Video
+
+https://github.com/gprs1022/StoryCutoutStudio/raw/main/assets/demo.mp4
+
+> **[Watch / Download 1080p Demo Video (`assets/demo.mp4`)](assets/demo.mp4)** — Rendered 100% locally on CPU with human-proportioned SVG characters, offline Kokoro-82M Hindi & English voices, dynamic scene backgrounds, and auto-synced subtitles.
+
 ---
 
 ## Why StoryCutout? (Core USPs)

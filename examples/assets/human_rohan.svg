@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 420">
+  <defs>
+    <linearGradient id="rSkin" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#F1BF99"/>
+      <stop offset="100%" stop-color="#DC9F76"/>
+    </linearGradient>
+    <linearGradient id="rJacket" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1E3A5F"/>
+      <stop offset="100%" stop-color="#0F233D"/>
+    </linearGradient>
+  </defs>
+  <!-- Jacket & Torso -->
+  <path d="M102 210 C106 182, 140 172, 180 172 C220 172, 254 182, 258 210 L268 360 L92 360 Z" fill="url(#rJacket)"/>
+  <!-- Inner Tee & Collar -->
+  <path d="M150 174 L180 232 L210 174 Z" fill="#F8FAFC"/>
+  <path d="M148 174 L165 245 L150 245 Z" fill="#F59E0B"/>
+  <path d="M212 174 L195 245 L210 245 Z" fill="#F59E0B"/>
+  <!-- Arms & Hands -->
+  <path d="M102 204 C82 240, 80 290, 90 326 L114 320 C108 286, 110 248, 122 220 Z" fill="#17304F"/>
+  <path d="M258 204 C278 240, 280 290, 270 326 L246 320 C252 286, 250 248, 238 220 Z" fill="#17304F"/>
+  <circle cx="102" cy="331" r="14" fill="url(#rSkin)"/>
+  <circle cx="258" cy="331" r="14" fill="url(#rSkin)"/>
+  <!-- Legs -->
+  <rect x="134" y="355" width="34" height="58" rx="14" fill="#111827"/>
+  <rect x="192" y="355" width="34" height="58" rx="14" fill="#111827"/>
+  <!-- Neck -->
+  <rect x="163" y="148" width="34" height="34" rx="12" fill="#D1946D"/>
+  <!-- Ears -->
+  <ellipse cx="132" cy="108" rx="8.5" ry="14" fill="#D99B73"/>
+  <ellipse cx="228" cy="108" rx="8.5" ry="14" fill="#D99B73"/>
+  <!-- Face -->
+  <path d="M135 94 C135 54, 225 54, 225 94 C225 135, 206 157, 180 157 C154 157, 135 135, 135 94 Z" fill="url(#rSkin)"/>
+  <!-- Eyebrows -->
+  <path d="M149 82 Q161 77 173 82" stroke="#1E1B24" stroke-width="3.6" fill="none" stroke-linecap="round"/>
+  <path d="M187 82 Q199 77 211 82" stroke="#1E1B24" stroke-width="3.6" fill="none" stroke-linecap="round"/>
+  <!-- Expressive Human Eyes -->
+  <ellipse cx="161" cy="97" rx="10" ry="7" fill="#FFFFFF"/>
+  <ellipse cx="199" cy="97" rx="10" ry="7" fill="#FFFFFF"/>
+  <circle cx="161" cy="97" r="5.2" fill="#3B231E"/>
+  <circle cx="199" cy="97" r="5.2" fill="#3B231E"/>
+  <circle cx="161" cy="97" r="2.6" fill="#0F172A"/>
+  <circle cx="199" cy="97" r="2.6" fill="#0F172A"/>
+  <circle cx="163" cy="95" r="1.6" fill="#FFFFFF"/>
+  <circle cx="201" cy="95" r="1.6" fill="#FFFFFF"/>
+  <path d="M150 95 Q161 89 172 95" stroke="#1E1B24" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+  <path d="M188 95 Q199 89 210 95" stroke="#1E1B24" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+  <!-- Nose -->
+  <path d="M180 96 L177 112 Q180 116 184 112" stroke="#BC7D58" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+  <!-- Styled Hair -->
+  <path d="M132 95 C128 48, 170 36, 206 46 C230 53, 232 82, 226 98 C216 74, 190 66, 165 72 C148 76, 138 84, 132 95 Z" fill="#1E1B24"/>
+</svg>

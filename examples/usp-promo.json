@@ -1,0 +1,131 @@
+{
+  "title": "StoryCutout — Features & USPs",
+  "aspect": "16:9",
+  "quality": "hd",
+  "fps": 30,
+  "characters": {
+    "aria": {
+      "name": "Aria",
+      "voice": "kokoro:af_heart",
+      "pitch": 0.0,
+      "speed": 1.04,
+      "rig": "meera"
+    },
+    "adam": {
+      "name": "Adam",
+      "voice": "kokoro:am_adam",
+      "pitch": -1.5,
+      "speed": 1.02,
+      "rig": "veer"
+    },
+    "meera": {
+      "name": "मीरा",
+      "voice": "kokoro:hf_alpha",
+      "pitch": 0.5,
+      "speed": 1.02,
+      "rig": "tara"
+    },
+    "golu": {
+      "name": "गोलू",
+      "voice": "kokoro:hm_psi",
+      "pitch": 4.5,
+      "speed": 1.08,
+      "rig": "bolt"
+    }
+  },
+  "scenes": [
+    {
+      "id": "usp-1-zero-gpu",
+      "title": "1. Zero-GPU, $0-Cost 4K Rendering",
+      "backdropSvg": "assets/bg_launch_intro.svg",
+      "ambient": "sparkles",
+      "camera": { "zoomStart": 1.0, "zoomEnd": 1.05, "panX": 0, "panY": 0 },
+      "cast": ["aria", "adam"],
+      "placements": {
+        "aria": { "fromX": 0.14, "x": 0.34, "y": 0.56, "facing": "right", "scale": 1.0, "pose": "pointing" },
+        "adam": { "fromX": 0.86, "x": 0.66, "y": 0.56, "facing": "left", "scale": 1.0, "pose": "happy" }
+      },
+      "lines": [
+        { "who": "aria", "text": "Why pay for cloud GPUs? StoryCutout renders crisp 4K 2D animations right on your laptop CPU." },
+        { "who": "adam", "text": "Nine-by-sixteen, sixteen-by-nine, or square — 100 percent local and free!" }
+      ]
+    },
+    {
+      "id": "usp-2-consistency",
+      "title": "2. 100% Character Consistency (30s–10m)",
+      "backdropSvg": "assets/bg_forest.svg",
+      "ambient": "fireflies",
+      "camera": { "zoomStart": 1.0, "zoomEnd": 1.06, "panX": 0, "panY": 0 },
+      "cast": ["aria", "golu"],
+      "placements": {
+        "aria": { "fromX": 0.20, "x": 0.35, "y": 0.56, "facing": "right", "scale": 1.0, "pose": "happy" },
+        "golu": { "fromX": 0.82, "x": 0.65, "y": 0.59, "facing": "left", "scale": 0.85, "pose": "idle" }
+      },
+      "lines": [
+        { "who": "aria", "text": "Generative AI breaks faces after five seconds. StoryCutout keeps characters consistent across ten-minute stories!" }
+      ]
+    },
+    {
+      "id": "usp-3-dynamic-visuals",
+      "title": "3. Dynamic Story Visuals & Acting",
+      "backdropSvg": "assets/bg_village_night.svg",
+      "ambient": "stars",
+      "camera": { "zoomStart": 1.04, "zoomEnd": 1.0, "panX": 0, "panY": 0 },
+      "cast": ["adam", "golu"],
+      "placements": {
+        "adam": { "x": 0.35, "y": 0.56, "facing": "right", "scale": 1.0, "pose": "thinking" },
+        "golu": { "x": 0.65, "y": 0.59, "facing": "left", "scale": 0.85, "pose": "surprised" }
+      },
+      "lines": [
+        { "who": "adam", "text": "Every scene gets custom story backgrounds, ambient fireflies or stars, walk-in motion, and seven expressions!" }
+      ]
+    },
+    {
+      "id": "usp-4-hindi-voices",
+      "title": "4. Offline Hindi & English Voices",
+      "backdropSvg": "assets/bg_forest.svg",
+      "ambient": "fireflies",
+      "camera": { "zoomStart": 1.0, "zoomEnd": 1.05, "panX": 0, "panY": 0 },
+      "cast": ["meera", "golu"],
+      "placements": {
+        "meera": { "x": 0.35, "y": 0.56, "facing": "right", "scale": 1.0, "pose": "happy" },
+        "golu": { "x": 0.65, "y": 0.59, "facing": "left", "scale": 0.85, "pose": "happy" }
+      },
+      "lines": [
+        { "who": "meera", "text": "ऑफलाइन कोकोरो आवाज़ों और पिच कंट्रोल से हर किरदार की अलग पहचान बनती है।" },
+        { "who": "golu", "text": "हाँ दीदी! बच्चा, बड़ा या हीरो — सब बिल्कुल अलग बोलते हैं!" }
+      ]
+    },
+    {
+      "id": "usp-5-nle-editor",
+      "title": "5. Built-In Browser NLE Frame Editor",
+      "backdropSvg": "assets/bg_launch_studio.svg",
+      "ambient": "sparkles",
+      "camera": { "zoomStart": 1.02, "zoomEnd": 1.0, "panX": 0, "panY": 0 },
+      "cast": ["aria", "adam"],
+      "placements": {
+        "aria": { "x": 0.18, "y": 0.62, "facing": "right", "scale": 0.88, "pose": "pointing" },
+        "adam": { "x": 0.82, "y": 0.62, "facing": "left", "scale": 0.88, "pose": "happy" }
+      },
+      "lines": [
+        { "who": "adam", "text": "Scrub every frame at localhost 4321! Split, trim, reorder chunks, tweak lip-sync, and edit subtitles live." }
+      ]
+    },
+    {
+      "id": "usp-6-mcp-cta",
+      "title": "6. Multi-IDE & Hybrid MCP Ready",
+      "backdropSvg": "assets/bg_launch_intro.svg",
+      "ambient": "stars",
+      "camera": { "zoomStart": 1.0, "zoomEnd": 1.05, "panX": 0, "panY": 0 },
+      "cast": ["aria", "adam"],
+      "placements": {
+        "aria": { "x": 0.35, "y": 0.56, "facing": "right", "scale": 1.0, "pose": "happy" },
+        "adam": { "x": 0.65, "y": 0.56, "facing": "left", "scale": 1.0, "pose": "pointing" }
+      },
+      "lines": [
+        { "who": "aria", "text": "Works across Antigravity, Codex, Claude Code, and Cursor — plus Comfy MCP when you want AI video clips." },
+        { "who": "adam", "text": "Clone StoryCutoutStudio on GitHub, run python install storycutout, and start creating!" }
+      ]
+    }
+  ]
+}

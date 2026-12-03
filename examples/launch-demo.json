@@ -1,0 +1,86 @@
+{
+  "title": "StoryCutout — Launch Demo",
+  "aspect": "16:9",
+  "quality": "hd",
+  "fps": 30,
+  "characters": {
+    "aria": {
+      "name": "Aria",
+      "voice": "kokoro:af_heart",
+      "pitch": 0.0,
+      "speed": 1.04,
+      "rig": "meera"
+    },
+    "meera": {
+      "name": "मीरा",
+      "voice": "kokoro:hf_alpha",
+      "pitch": 0.0,
+      "speed": 1.02,
+      "rig": "meera"
+    },
+    "golu": {
+      "name": "गोलू",
+      "voice": "kokoro:hm_psi",
+      "pitch": 4.5,
+      "speed": 1.08,
+      "rig": "bolt"
+    },
+    "adam": {
+      "name": "Adam",
+      "voice": "kokoro:am_adam",
+      "pitch": -1.0,
+      "speed": 1.02,
+      "rig": "veer"
+    }
+  },
+  "scenes": [
+    {
+      "id": "intro",
+      "title": "Meet StoryCutout",
+      "backdropSvg": "assets/bg_launch_intro.svg",
+      "ambient": "sparkles",
+      "camera": { "zoomStart": 1.0, "zoomEnd": 1.04, "panX": 0, "panY": 0 },
+      "cast": ["aria", "adam"],
+      "placements": {
+        "aria": { "fromX": 0.16, "x": 0.34, "y": 0.56, "facing": "right", "scale": 1.0, "pose": "pointing" },
+        "adam": { "fromX": 0.84, "x": 0.66, "y": 0.56, "facing": "left", "scale": 1.0, "pose": "happy" }
+      },
+      "lines": [
+        { "who": "aria", "text": "Meet StoryCutout! Turn any story into a 4K 2D animated short right inside your AI IDE." },
+        { "who": "adam", "text": "Zero GPU required. It runs locally on CPU across Windows, macOS, and Linux." }
+      ]
+    },
+    {
+      "id": "story-demo",
+      "title": "Dynamic Scenes & Hindi Voices",
+      "backdropSvg": "assets/bg_forest.svg",
+      "ambient": "fireflies",
+      "camera": { "zoomStart": 1.0, "zoomEnd": 1.06, "panX": 0, "panY": 0 },
+      "cast": ["meera", "golu"],
+      "placements": {
+        "meera": { "fromX": 0.22, "x": 0.36, "y": 0.56, "facing": "right", "scale": 1.0, "pose": "happy" },
+        "golu": { "fromX": 0.78, "x": 0.64, "y": 0.59, "facing": "left", "scale": 0.85, "pose": "surprised" }
+      },
+      "lines": [
+        { "who": "meera", "text": "हर सीन के लिए अलग बैकग्राउंड, और हर किरदार की अलग हिंदी आवाज़!" },
+        { "who": "golu", "text": "वाह! ये तो बिना इंटरनेट के भी इतना शानदार चलता है!" }
+      ]
+    },
+    {
+      "id": "nle-outro",
+      "title": "Built-in NLE Frame Editor",
+      "backdropSvg": "assets/bg_launch_studio.svg",
+      "ambient": "stars",
+      "camera": { "zoomStart": 1.03, "zoomEnd": 1.0, "panX": 0, "panY": 0 },
+      "cast": ["aria", "adam"],
+      "placements": {
+        "aria": { "x": 0.20, "y": 0.62, "facing": "right", "scale": 0.88, "pose": "happy" },
+        "adam": { "x": 0.80, "y": 0.62, "facing": "left", "scale": 0.88, "pose": "pointing" }
+      },
+      "lines": [
+        { "who": "adam", "text": "Split, trim, and edit every frame at localhost 4321, or merge Comfy MCP clips." },
+        { "who": "aria", "text": "Install StoryCutout in one command on GitHub and start animating today!" }
+      ]
+    }
+  ]
+}
