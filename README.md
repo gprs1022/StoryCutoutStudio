@@ -14,11 +14,13 @@
   <a href="https://github.com/gprs1022/StoryCutoutStudio"><strong>GitHub Repository</strong></a>
 </p>
 
-## Demo Video
+## Demo Preview
 
-https://github.com/gprs1022/StoryCutoutStudio/raw/main/assets/demo.mp4
+<p align="center">
+  <img src="assets/demo.gif" alt="StoryCutout 1080p Demo Preview" width="760" />
+</p>
 
-> **[Watch / Download 1080p Demo Video (`assets/demo.mp4`)](assets/demo.mp4)** — Rendered 100% locally on CPU with human-proportioned SVG characters, offline Kokoro-82M Hindi & English voices, dynamic scene backgrounds, and auto-synced subtitles.
+> **[Full 1080p Demo with Audio (`assets/demo.mp4`)](assets/demo.mp4)** — Rendered 100% locally on CPU with human-proportioned SVG characters, offline Kokoro-82M Hindi & English voices, dynamic scene backgrounds, and auto-synced subtitles.
 
 ---
 
