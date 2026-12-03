@@ -17,10 +17,12 @@
 ## Demo Preview
 
 <p align="center">
-  <img src="assets/demo.gif" alt="StoryCutout 1080p Demo Preview" width="760" />
+  <a href="https://geeduzbsatvodnlijqfs.supabase.co/storage/v1/object/public/product-media/8d520156-fac7-43a2-9198-2ab906947e8d/1796290402905.mp4">
+    <img src="assets/demo.gif" alt="StoryCutout 1080p Demo Preview (Click for Full Video with Audio)" width="760" />
+  </a>
 </p>
 
-> **[Full 1080p Demo with Audio (`assets/demo.mp4`)](assets/demo.mp4)** — Rendered 100% locally on CPU with human-proportioned SVG characters, offline Kokoro-82M Hindi & English voices, dynamic scene backgrounds, and auto-synced subtitles.
+> **[Watch 1080p Demo Video with Audio](https://geeduzbsatvodnlijqfs.supabase.co/storage/v1/object/public/product-media/8d520156-fac7-43a2-9198-2ab906947e8d/1796290402905.mp4)** · Hosted on [Agensi.io](https://www.agensi.io/skills/storycutout) — Rendered 100% locally on CPU with human-proportioned SVG characters, offline Kokoro-82M Hindi & English voices, dynamic scene backgrounds, and auto-synced subtitles.
 
 ---
 

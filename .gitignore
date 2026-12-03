@@ -7,7 +7,6 @@ out/
 .cache/
 models/
 *.mp4
-!assets/demo.mp4
 *.wav
 *.srt
 *.log
