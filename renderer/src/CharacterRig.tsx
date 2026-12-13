@@ -1,5 +1,5 @@
 import React from 'react';
-import { staticFile } from 'remotion';
+import { Img, staticFile } from 'remotion';
 import { BoneSpec, CharacterConfig, JointStyle, MouthShape, PoseMood, PoseState, RigData } from './types';
 
 interface RigProps {
@@ -68,6 +68,7 @@ const FALLBACK_PART_DIMS: Record<string, [number, number]> = {
   foot_left: [58, 34],
   foot_right: [58, 34],
   saree_pallu: [120, 135],
+  saree_skirt: [150, 230],
   dhoti_cover: [112, 110],
   turban: [128, 66],
   crown: [110, 68],
@@ -164,10 +165,10 @@ export const CharacterRig: React.FC<RigProps> = ({
 }) => {
   const rigKey = config.rig || (config.rigData ? 'cutout' : id in PRESET_COLORS ? id : config.sprite ? 'sprite' : 'veer');
   const seed = id.split('').reduce((a, c) => a + c.charCodeAt(0), 0);
-  const walkBob = isMoving || poseState === 'walk' ? Math.abs(Math.sin(frame * 0.38)) * 11 : 0;
-  const breath = Math.sin(frame * 0.12 + seed) * (isSpeaking ? 4.5 : 2.2);
+  const walkBob = isMoving || poseState === 'walk' || poseState === 'run' ? Math.abs(Math.sin(frame * (poseState === 'run' ? 0.55 : 0.3))) * (poseState === 'run' ? 7 : 3) : 0;
+  const breath = Math.sin(frame * 0.08 + seed) * (isSpeaking ? 1.1 : 0.6);
   const bob = poseState === 'lie' ? 0 : breath - walkBob;
-  const speakScale = scale * (isSpeaking ? 1.02 : 0.99);
+  const speakScale = scale;
   const dir = facing === 'left' ? -1 : 1;
   const mouth = resolveMouthRadii(mouthShape, mouthOpen, pose);
   const blink = blinkOverride ?? (frame + (seed % 50)) % 95 < 4;
@@ -177,8 +178,13 @@ export const CharacterRig: React.FC<RigProps> = ({
     const rigData = config.rigData;
     const jointStyle: JointStyle = config.jointStyle || rigData.jointStyle || 'ink_seam';
     const dynamicRotations: Record<string, number> = { ...(boneRotations || {}) };
+    const expression = rigData.expressions?.[pose === 'idle' ? 'neutral' : pose];
+    const browTilt = Number(expression?.browTilt ?? 0);
+    const browLift = Number(expression?.browLift ?? 0);
+    dynamicRotations.eyebrow_left = (dynamicRotations.eyebrow_left ?? 0) + browTilt;
+    dynamicRotations.eyebrow_right = (dynamicRotations.eyebrow_right ?? 0) - browTilt;
 
-    if (poseState === 'walk' || isMoving) {
+    if ((poseState === 'walk' || poseState === 'run' || isMoving) && boneRotations?.thigh_left === undefined) {
       const swing = Math.sin(frame * 0.36) * 26;
       dynamicRotations.thigh_left = (dynamicRotations.thigh_left ?? 0) + swing;
       dynamicRotations.thigh_right = (dynamicRotations.thigh_right ?? 0) - swing;
@@ -227,7 +233,7 @@ export const CharacterRig: React.FC<RigProps> = ({
           if (isEyelid && !blink) return null;
           const isPupil = bone.partId.startsWith('pupil_');
           const gazeDx = isPupil ? Math.max(-4, Math.min(4, eyeGazeX)) : 0;
-          const gazeDy = isPupil ? Math.max(-3, Math.min(3, eyeGazeY)) : 0;
+          const gazeDy = isPupil ? Math.max(-3, Math.min(3, eyeGazeY)) : bone.partId.startsWith('eyebrow_') ? browLift : 0;
 
           let srcPath = bone.assetSvg || bone.assetPng;
           if (bone.partId === 'mouth' && rigData.visemes) {
@@ -256,14 +262,14 @@ export const CharacterRig: React.FC<RigProps> = ({
               style={onSelectBone ? { cursor: 'pointer' } : undefined}
             >
               {resolvedSrc ? (
-                <image
-                  href={resolvedSrc}
+                <foreignObject
                   x={-bone.pivotX}
                   y={-bone.pivotY}
                   width={partW}
                   height={partH}
-                  preserveAspectRatio="xMidYMid meet"
-                />
+                >
+                  <Img src={resolvedSrc} style={{ width: '100%', height: '100%', display: 'block', objectFit: 'contain' }} />
+                </foreignObject>
               ) : (
                 <circle cx={0} cy={0} r={10} fill="#E8AE84" stroke="#1F1624" strokeWidth={2} />
               )}

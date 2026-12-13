@@ -1,4 +1,5 @@
 """Phase 1 regression tests: hardware probe, config, staging/hashing, render sync, SRT trim, TTS, agent, MCP."""
+from contextlib import nullcontext
 import importlib
 import json
 import subprocess
@@ -264,7 +265,7 @@ class TestVoicePickerTTSAgentAndMCP(unittest.TestCase):
     def test_sapi_blocked_cleanly_on_non_windows(self):
         with mock.patch.object(tts, "_is_windows", return_value=False):
             fake_np = mock.MagicMock()
-            patch_ctx = mock.patch.dict(sys.modules, {"numpy": fake_np}) if sys.modules.get("numpy") is None else mock.nullcontext()
+            patch_ctx = mock.patch.dict(sys.modules, {"numpy": fake_np}) if sys.modules.get("numpy") is None else nullcontext()
             with patch_ctx, tempfile.TemporaryDirectory() as td:
                 with self.assertRaises(RuntimeError) as ctx:
                     tts.synthesize_line(Path(td), "Microsoft Zira Desktop", "Hello")

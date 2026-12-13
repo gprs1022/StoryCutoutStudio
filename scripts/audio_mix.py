@@ -17,6 +17,9 @@ def synthesize_ambient_bed_wav(ffmpeg_exe: str, out_wav: Path, duration: float, 
     elif kind == "sfx_thunder":
         src = f"anoisesrc=d={dur:.3f}:c=brown:r=24000:a=0.14"
         af = "lowpass=f=240,afade=t=in:st=0:d=0.15,afade=t=out:st=0.3:d=0.7"
+    elif kind == "suspense":
+        src = f"aevalsrc=0.025*sin(2*PI*55*t)+0.008*sin(2*PI*82.41*t)+0.005*sin(2*PI*116.54*t):s=24000:d={dur:.3f}"
+        af = f"lowpass=f=450,afade=t=in:st=0:d=1.5,afade=t=out:st={max(0,dur-2):.3f}:d=2"
     else:
         # Soft tanpura-like harmonic drone
         src = f"sine=f=130.81:r=24000:d={dur:.3f}"

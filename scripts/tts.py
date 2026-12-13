@@ -4,24 +4,29 @@ import hashlib
 import json
 import os
 import subprocess
+import sys
 import tempfile
 import wave
 from pathlib import Path
 
 from hardware import find_ffmpeg_executable, storycutout_home
 
+_ROOT = Path(__file__).resolve().parents[1]
+if str(_ROOT) not in sys.path:
+    sys.path.insert(0, str(_ROOT))
+
 RATE = 24000
 SPEECH_PS1 = ["powershell.exe", "-NoProfile", "-File", str(Path(__file__).with_name("speech.ps1"))]
 
 KOKORO_VOICES = {
-    "kokoro:hf_alpha": ("Hindi Female · Alpha (Natural)", "hi"),
-    "kokoro:hf_beta": ("Hindi Female · Beta (Warm)", "hi"),
-    "kokoro:hm_omega": ("Hindi Male · Omega (Deep)", "hi"),
-    "kokoro:hm_psi": ("Hindi Male · Psi (Clear)", "hi"),
-    "kokoro:af_heart": ("English Female · Heart (Expressive)", "en-us"),
-    "kokoro:af_bella": ("English Female · Bella (Warm)", "en-us"),
-    "kokoro:am_adam": ("English Male · Adam (Narrator)", "en-us"),
-    "kokoro:am_michael": ("English Male · Michael (Clear)", "en-us"),
+    "kokoro:hf_alpha": ("Hindi Female Â· Alpha (Natural)", "hi"),
+    "kokoro:hf_beta": ("Hindi Female Â· Beta (Warm)", "hi"),
+    "kokoro:hm_omega": ("Hindi Male Â· Omega (Deep)", "hi"),
+    "kokoro:hm_psi": ("Hindi Male Â· Psi (Clear)", "hi"),
+    "kokoro:af_heart": ("English Female Â· Heart (Expressive)", "en-us"),
+    "kokoro:af_bella": ("English Female Â· Bella (Warm)", "en-us"),
+    "kokoro:am_adam": ("English Male Â· Adam (Narrator)", "en-us"),
+    "kokoro:am_michael": ("English Male Â· Michael (Clear)", "en-us"),
 }
 
 _KOKORO_ENGINE = None
@@ -232,6 +237,15 @@ def build_scene_audio(
             "start": round(cursor, 3),
             "end": round(cursor + dur, 3),
         }
+        # Align to the exact trimmed PCM used in the final mix, not estimated text duration.
+        from providers.alignment.viseme_aligner import align_dialogue_line
+        hop = max(1, RATE // 30)
+        energy = [float(np.mean(np.abs(samples[i:i + hop].astype(np.float32)))) / 32768.0
+                  for i in range(0, len(samples), hop)]
+        alignment = align_dialogue_line(None, line["text"], duration=dur,
+                                        start_offset=cursor, energy_frames=energy)
+        placed_seg.update(visemes=alignment["visemes"], wordTimings=alignment["wordTimings"],
+                          alignmentPrecision=alignment["precision"])
         if lang:
             placed_seg["lang"] = lang
         placed.append(placed_seg)
@@ -277,10 +291,10 @@ def build_scene_audio(
 
 
 def list_all_voices():
-    print("=== Kokoro-82M Neural Voices (Offline CPU/CUDA · Recommended) ===")
+    print("=== Kokoro-82M Neural Voices (Offline CPU/CUDA Â· Recommended) ===")
     for vid, (label, lang) in KOKORO_VOICES.items():
         print(f"  {vid:<20} | {lang:<5} | {label}")
-    print("\n=== eSpeak NG Hindi Presets (Offline · Ultra-Lightweight) ===")
+    print("\n=== eSpeak NG Hindi Presets (Offline Â· Ultra-Lightweight) ===")
     from hindi_voices import PRESETS
     for vid, (label, group, *_) in PRESETS.items():
         print(f"  {vid:<20} | {group} | {label}")

@@ -2,6 +2,7 @@ import React from 'react';
 import {
   AbsoluteFill,
   Audio,
+  Img,
   Easing,
   OffthreadVideo,
   interpolate,
@@ -11,6 +12,7 @@ import {
   useVideoConfig,
 } from 'remotion';
 import { CharacterRig } from './CharacterRig';
+import { interpolateKeyframes } from './timeline';
 import {
   AmbientEffect,
   CharacterConfig,
@@ -45,56 +47,6 @@ function sanitizeInlineSvg(raw: string): string {
     .replace(/(href|xlink:href)\s*=\s*(?:"\s*javascript:[^"]*"|'\s*javascript:[^']*')/gi, '$1=""');
 }
 
-function interpolateKeyframes(
-  keyframes: KeyframePose[] | undefined,
-  charId: string,
-  t: number,
-): Partial<KeyframePose> | undefined {
-  if (!keyframes || keyframes.length === 0) return undefined;
-  const list = keyframes.filter((k) => k.who === charId).sort((a, b) => a.time - b.time);
-  if (list.length === 0) return undefined;
-  if (t <= list[0].time) return list[0];
-  if (t >= list[list.length - 1].time) return list[list.length - 1];
-
-  let prev = list[0];
-  let next = list[list.length - 1];
-  for (let i = 0; i < list.length - 1; i++) {
-    if (list[i].time <= t && t <= list[i + 1].time) {
-      prev = list[i];
-      next = list[i + 1];
-      break;
-    }
-  }
-  const span = Math.max(0.001, next.time - prev.time);
-  const u = Easing.inOut(Easing.cubic)((t - prev.time) / span);
-
-  const bones: Record<string, number> = {};
-  const allBoneKeys = new Set([
-    ...Object.keys(prev.boneRotations || {}),
-    ...Object.keys(next.boneRotations || {}),
-  ]);
-  for (const bk of allBoneKeys) {
-    const a = prev.boneRotations?.[bk] ?? 0;
-    const b = next.boneRotations?.[bk] ?? 0;
-    bones[bk] = a + (b - a) * u;
-  }
-
-  return {
-    ...prev,
-    pose: u > 0.5 ? next.pose ?? prev.pose : prev.pose,
-    poseState: u > 0.5 ? next.poseState ?? prev.poseState : prev.poseState,
-    eyeGazeX:
-      prev.eyeGazeX !== undefined || next.eyeGazeX !== undefined
-        ? (prev.eyeGazeX ?? 0) + ((next.eyeGazeX ?? 0) - (prev.eyeGazeX ?? 0)) * u
-        : undefined,
-    eyeGazeY:
-      prev.eyeGazeY !== undefined || next.eyeGazeY !== undefined
-        ? (prev.eyeGazeY ?? 0) + ((next.eyeGazeY ?? 0) - (prev.eyeGazeY ?? 0)) * u
-        : undefined,
-    blink: prev.blink || next.blink,
-    boneRotations: bones,
-  };
-}
 
 const AmbientParticles: React.FC<{ effect?: AmbientEffect; width: number; height: number; frame: number }> = ({
   effect,
@@ -238,7 +190,7 @@ const LayerMedia: React.FC<{
       />
     );
   }
-  return <img src={src} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', filter, ...style }} />;
+  return <Img src={src} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', filter, ...style }} />;
 };
 
 export const StoryScene: React.FC<StorySceneProps> = ({
@@ -273,8 +225,12 @@ export const StoryScene: React.FC<StorySceneProps> = ({
   const shakeAmt = camCfg?.shake ?? 0;
   const shakeX = shakeAmt > 0 ? Math.sin(frame * 1.9) * shakeAmt * 8 : 0;
   const shakeY = shakeAmt > 0 ? Math.cos(frame * 2.3) * shakeAmt * 6 : 0;
-  const panX = (camCfg?.panX ?? 0) + shakeX;
-  const panY = (camCfg?.panY ?? 0) + (camCfg?.tiltY ?? 0) + shakeY;
+  const focus = activeShot?.type !== 'wide' && activeShot?.focusTarget ? scene.placements?.[activeShot.focusTarget] : undefined;
+  const focusScale = (focus?.scale ?? 1) * Math.min(width, height) / 1080 * (isLandscape ? 0.92 : 1);
+  const focusX = (focus?.x ?? 0.5) * width;
+  const focusY = (focus?.y ?? 0.5) * height - 122 * focusScale;
+  const panX = (focus ? (width / 2 - focusX) * camScale : 0) + ((camCfg?.panX ?? 0) + shakeX) * width / 1920;
+  const panY = (focus ? (height / 2 - focusY) * camScale - height * 0.05 : 0) + ((camCfg?.panY ?? 0) + (camCfg?.tiltY ?? 0) + shakeY) * height / 1080;
 
   const cloudDrift = interpolate(frame, [0, Math.max(1, durationInFrames)], [-50, 70]);
   const cardSpring = spring({
@@ -414,15 +370,15 @@ export const StoryScene: React.FC<StorySceneProps> = ({
               const visemeCue = isSpeaking ? activeSeg?.visemes?.find((v) => t >= v.start && t <= v.end) : undefined;
               const shape: MouthShape = override ? override.shape : visemeCue ? visemeCue.shape : isSpeaking ? 'auto' : 'rest';
 
-              const mergedBones = { ...(kf?.boneRotations || {}), ...(place?.boneRotations || {}) };
+              const mergedBones = { ...(place?.boneRotations || {}), ...(kf?.boneRotations || {}) };
 
               return (
                 <CharacterRig
                   key={charId}
                   id={charId}
                   config={characters[charId]}
-                  x={curX * width}
-                  y={curY * height}
+                  x={(kf?.x ?? curX) * width}
+                  y={(kf?.y ?? curY) * height}
                   scale={cScale}
                   facing={kf?.facing || place?.facing || (idx === 0 && visibleCast.length === 2 ? 'right' : 'left')}
                   isMoving={isMoving}
@@ -438,7 +394,7 @@ export const StoryScene: React.FC<StorySceneProps> = ({
                   boneRotations={mergedBones}
                   selectedBoneId={selectedCharId === charId ? selectedBoneId : null}
                   onSelectBone={onSelectBone ? (boneId) => onSelectBone(charId, boneId) : undefined}
-                  frame={frame}
+                  frame={frame * 30 / fps}
                   assetBaseUrl={assetBaseUrl}
                 />
               );
@@ -543,7 +499,10 @@ export const StoryScene: React.FC<StorySceneProps> = ({
           }}
         >
           {subStyle.mode === 'word_highlight' && activeSeg.wordTimings && activeSeg.wordTimings.length > 0 ? (
-            activeSeg.wordTimings.map((wt, wi) => {
+            activeSeg.wordTimings.slice(
+              Math.floor(Math.max(0, activeSeg.wordTimings.findIndex(w => t <= w.end)) / 6) * 6,
+              Math.floor(Math.max(0, activeSeg.wordTimings.findIndex(w => t <= w.end)) / 6) * 6 + 6,
+            ).map((wt, wi) => {
               const isActiveWord = t >= wt.start && t <= wt.end;
               return (
                 <span key={wi} style={{ color: isActiveWord ? subStyle.highlightColor || '#EF4444' : subStyle.textColor || '#FFFFFF' }}>

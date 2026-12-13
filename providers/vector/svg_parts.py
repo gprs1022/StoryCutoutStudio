@@ -72,6 +72,7 @@ PART_DIMENSIONS: dict[str, tuple[int, int]] = {
     "foot_left": (58, 34),
     "foot_right": (58, 34),
     "saree_pallu": (120, 135),
+    "saree_skirt": (150, 230),
     "dhoti_cover": (112, 110),
     "turban": (128, 66),
     "crown": (110, 68),
@@ -151,7 +152,7 @@ def build_part_svgs(profile: dict) -> dict[str, str]:
     parts: dict[str, str] = {}
 
     # Head & facial components (120x130 local space centered around (60, 65))
-    chin_curve = "C 24 85, 38 112, 60 114 C 82 112, 96 85, 96 58" if gender == "female" else "C 22 86, 36 114, 60 116 C 84 114, 98 86, 98 58"
+    chin_curve = "C 96 85, 82 112, 60 114 C 38 112, 24 85, 24 58" if gender == "female" else "C 98 86, 84 114, 60 116 C 36 114, 22 86, 24 58"
     bindi = '<circle cx="60" cy="46" r="3.4" fill="#DC2626"/>' if gender == "female" and role != "supernatural_ghost" else ""
     parts["head"] = _svg_doc(
         120,
@@ -254,8 +255,8 @@ def build_part_svgs(profile: dict) -> dict[str, str]:
         parts[f"lower_leg_{side}"] = _svg_doc(
             48,
             116,
-            f'<rect x="10" y="6" width="28" height="104" rx="14" fill="{skin}" stroke="{outline}" stroke-width="2.6"/>'
-            f'<circle cx="24" cy="18" r="13" fill="{skin}"/>',
+            f'<rect x="10" y="6" width="28" height="104" rx="14" fill="{cloth2 if gender == "male" else skin}" stroke="{outline}" stroke-width="2.6"/>'
+            f'<circle cx="24" cy="18" r="13" fill="{cloth2 if gender == "male" else skin}"/>',
         )
         parts[f"foot_{side}"] = _svg_doc(
             58,
@@ -265,6 +266,10 @@ def build_part_svgs(profile: dict) -> dict[str, str]:
 
     # Cultural outfit & accessory overlays
     if gender == "female":
+        parts["saree_skirt"] = _svg_doc(150, 230,
+            f'<path d="M 34 8 Q 75 0 116 8 L 139 216 Q 75 230 11 216 Z" fill="{cloth2}" stroke="{outline}" stroke-width="2.2"/>'
+            f'<path d="M 53 16 L 39 212 M 71 14 L 65 220 M 87 14 L 92 218 M 103 16 L 120 212" stroke="{cloth}" stroke-width="2" fill="none"/>'
+            f'<path d="M 13 208 Q 75 222 137 208" stroke="{accent}" stroke-width="6" fill="none"/>')
         parts["saree_pallu"] = _svg_doc(
             120,
             135,
@@ -276,7 +281,7 @@ def build_part_svgs(profile: dict) -> dict[str, str]:
             110,
             f'<path d="M 14 8 L 98 8 L 94 102 L 62 94 L 56 44 L 50 94 L 18 102 Z" fill="{cloth2}" stroke="{outline}" stroke-width="2.4"/>',
         )
-    if "farmer" in role or "villager" in role:
+    if gender == "male" and ("farmer" in role or age == "elder"):
         parts["turban"] = _svg_doc(
             128,
             66,

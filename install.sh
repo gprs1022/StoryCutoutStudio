@@ -38,12 +38,13 @@ echo "[4/5] Setting up Scripts, Runtime Modules, Config, Remotion renderer & Fra
 rm -rf "$HOME_DIR/scripts"
 mkdir -p "$HOME_DIR/scripts"
 cp -R "$REPO_DIR/scripts/"* "$HOME_DIR/scripts/"
-for mod in agents providers presets schemas knowledge; do
+for mod in agents providers presets schemas; do
   rm -rf "$HOME_DIR/$mod"
   if [ -d "$REPO_DIR/$mod" ]; then
     cp -R "$REPO_DIR/$mod" "$HOME_DIR/$mod"
   fi
 done
+"$PY_EXE" "$REPO_DIR/scripts/runtime_sync.py" "$REPO_DIR/knowledge" "$HOME_DIR/knowledge"
 if [ ! -f "$HOME_DIR/config.yaml" ] && [ -f "$REPO_DIR/config.yaml" ]; then
   cp "$REPO_DIR/config.yaml" "$HOME_DIR/config.yaml"
 fi

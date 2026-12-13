@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Player, PlayerRef } from '@remotion/player';
 import { StoryScene } from '../StoryScene';
+import { interpolateKeyframes, savePose, setBoneRotation, sliceScene } from '../timeline';
 import {
   AmbientEffect,
   AspectRatio,
@@ -183,57 +184,13 @@ export const FrameEditor: React.FC = () => {
     }));
   };
 
-  const sliceSegments = (segs: SceneData['segments'], fromSec: number, toSec: number) =>
-    segs
-      .filter((s) => s.end > fromSec && s.start < toSec)
-      .map((s) => ({
-        ...s,
-        start: Number(Math.max(0, s.start - fromSec).toFixed(3)),
-        end: Number(Math.max(0.05, Math.min(toSec - fromSec, s.end - fromSec)).toFixed(3)),
-      }));
-
-  const sliceOverrides = (ovs: SceneData['mouthOverrides'], fromSec: number, toSec: number) =>
-    (ovs || [])
-      .filter((o) => o.end > fromSec && o.start < toSec)
-      .map((o) => ({
-        ...o,
-        start: Number(Math.max(0, o.start - fromSec).toFixed(3)),
-        end: Number(Math.max(0.05, Math.min(toSec - fromSec, o.end - fromSec)).toFixed(3)),
-      }));
-
   const splitAtPlayhead = () => {
     if (currentTime <= 0.3 || currentTime >= scene.duration - 0.3) {
       setStatus('Move playhead away from edges to split');
       return;
     }
-    const splitFrame = Math.max(1, Math.min(scene.envelope.length - 1, frame));
-    const zStart = scene.camera?.zoomStart ?? 1.0;
-    const zEnd = scene.camera?.zoomEnd ?? 1.05;
-    const ratio = currentTime / scene.duration;
-    const zMid = Number((zStart + (zEnd - zStart) * ratio).toFixed(3));
-    const baseAudioOffset = scene.audioStartOffset ?? 0;
-
-    const partA = {
-      ...scene,
-      id: `${scene.id}-a`,
-      title: `${scene.title} (Part 1)`,
-      duration: Number(currentTime.toFixed(3)),
-      camera: { ...scene.camera, zoomStart: zStart, zoomEnd: zMid },
-      segments: sliceSegments(scene.segments, 0, currentTime),
-      envelope: scene.envelope.slice(0, splitFrame),
-      mouthOverrides: sliceOverrides(scene.mouthOverrides, 0, currentTime),
-    };
-    const partB = {
-      ...scene,
-      id: `${scene.id}-b`,
-      title: `${scene.title} (Part 2)`,
-      duration: Number((scene.duration - currentTime).toFixed(3)),
-      audioStartOffset: Number((baseAudioOffset + currentTime).toFixed(3)),
-      camera: { ...scene.camera, zoomStart: zMid, zoomEnd: zEnd },
-      segments: sliceSegments(scene.segments, currentTime, scene.duration),
-      envelope: scene.envelope.slice(splitFrame),
-      mouthOverrides: sliceOverrides(scene.mouthOverrides, currentTime, scene.duration),
-    };
+    const partA = { ...sliceScene(scene, 0, currentTime), id: `${scene.id}-a`, title: `${scene.title} (Part 1)` };
+    const partB = { ...sliceScene(scene, currentTime, scene.duration), id: `${scene.id}-b`, title: `${scene.title} (Part 2)` };
     setProject((prev) => {
       if (!prev) return prev;
       const next = [...prev.scenes];
@@ -250,16 +207,7 @@ export const FrameEditor: React.FC = () => {
       setStatus('Move playhead inside scene to trim start');
       return;
     }
-    const cutFrame = Math.max(1, Math.min(scene.envelope.length - 1, frame));
-    const baseOffset = scene.audioStartOffset ?? 0;
-    updateScene((s) => ({
-      ...s,
-      duration: Number((s.duration - currentTime).toFixed(3)),
-      audioStartOffset: Number((baseOffset + currentTime).toFixed(3)),
-      segments: sliceSegments(s.segments, currentTime, s.duration),
-      envelope: s.envelope.slice(cutFrame),
-      mouthOverrides: sliceOverrides(s.mouthOverrides, currentTime, s.duration),
-    }));
+    updateScene((s) => sliceScene(s, currentTime, s.duration));
     setIsPlaying(false);
     seekTo(0);
     setStatus(`Trimmed start by ${currentTime.toFixed(2)}s`);
@@ -270,14 +218,8 @@ export const FrameEditor: React.FC = () => {
       setStatus('Move playhead inside scene to trim end');
       return;
     }
-    const cutFrame = Math.max(1, Math.min(scene.envelope.length, frame));
-    updateScene((s) => ({
-      ...s,
-      duration: Number(currentTime.toFixed(3)),
-      segments: sliceSegments(s.segments, 0, currentTime),
-      envelope: s.envelope.slice(0, cutFrame),
-      mouthOverrides: sliceOverrides(s.mouthOverrides, 0, currentTime),
-    }));
+    const cutFrame = Math.round(currentTime * fps);
+    updateScene((s) => sliceScene(s, 0, currentTime));
     setIsPlaying(false);
     seekTo(Math.max(0, cutFrame - 1));
     setStatus(`Trimmed end to ${currentTime.toFixed(2)}s`);
@@ -410,7 +352,11 @@ export const FrameEditor: React.FC = () => {
       if (!res.ok || !data.ok) {
         setStatus(`Generate failed: ${data.error || res.statusText}`);
       } else {
-        setStatus(`Generated project: ${data.projectDir}`);
+        const loaded = await fetch('/api/project').then(r => { if (!r.ok) throw new Error('Could not load generated project'); return r.json(); });
+        setProject(loaded); setSceneIdx(0); setFrame(0); setIsPlaying(false);
+        setSelectedChar(Object.keys(loaded.characters)[0] || ''); setSelectedBone('');
+        setUndoStack([]); setRedoStack([]);
+        setStatus(`Generated and rendered: ${data.projectDir}`);
       }
     } catch (err) {
       setStatus(`Generate failed: ${err instanceof Error ? err.message : String(err)}`);
@@ -459,7 +405,7 @@ export const FrameEditor: React.FC = () => {
             {project.title}
           </span>
           <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 4, background: '#1a2234', color: '#94a3b8', whiteSpace: 'nowrap' }}>
-            {dims.width}×{dims.height} · {fps}fps · {formatTimecode(totalProjectDuration)}
+            {dims.width}Ã—{dims.height} Â· {fps}fps Â· {formatTimecode(totalProjectDuration)}
           </span>
         </div>
 
@@ -553,13 +499,13 @@ export const FrameEditor: React.FC = () => {
           {/* Transport Bar */}
           <div style={{ height: 38, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: '#10141f', border: '1px solid #1c2333', borderRadius: 6, padding: '0 12px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-              <button onClick={() => seekTo(0)} style={btnTransport} title="Start (Home)">|◀</button>
-              <button onClick={() => seekTo(frame - 1)} style={btnTransport} title="Prev Frame (Left)">◀ -1f</button>
+              <button onClick={() => seekTo(0)} style={btnTransport} title="Start (Home)">|â—€</button>
+              <button onClick={() => seekTo(frame - 1)} style={btnTransport} title="Prev Frame (Left)">â—€ -1f</button>
               <button onClick={togglePlay} style={{ ...btnPrimary, padding: '4px 14px', fontSize: 12 }} title="Play/Pause (Space)">
                 {isPlaying ? 'Pause' : 'Play'}
               </button>
-              <button onClick={() => seekTo(frame + 1)} style={btnTransport} title="Next Frame (Right)">+1f ▶</button>
-              <button onClick={() => seekTo(totalFrames - 1)} style={btnTransport} title="End (End)">▶|</button>
+              <button onClick={() => seekTo(frame + 1)} style={btnTransport} title="Next Frame (Right)">+1f â–¶</button>
+              <button onClick={() => seekTo(totalFrames - 1)} style={btnTransport} title="End (End)">â–¶|</button>
               <button onClick={() => setIsMuted(!isMuted)} style={{ ...btnTransport, marginLeft: 6 }}>
                 {isMuted ? 'Muted' : 'Audio On'}
               </button>
@@ -942,42 +888,25 @@ export const FrameEditor: React.FC = () => {
                       </select>
                     </label>
                     <label style={{ ...labelStyle, marginTop: 6 }}>
-                      Bone Rotation ({(placement.boneRotations?.[activeBoneId] ?? 0).toFixed(0)}°)
+                      Bone Rotation ({(placement.boneRotations?.[activeBoneId] ?? 0).toFixed(0)}Â°)
                       <input
                         type="range"
                         min={activeBoneObj?.minAngle ?? -160}
                         max={activeBoneObj?.maxAngle ?? 160}
                         step={1}
-                        value={placement.boneRotations?.[activeBoneId] ?? 0}
+                        value={interpolateKeyframes(scene.keyframes, activeChar, currentTime)?.boneRotations?.[activeBoneId] ?? placement.boneRotations?.[activeBoneId] ?? 0}
                         onChange={(e) =>
-                          updateScene((s) => ({
-                            ...s,
-                            placements: {
-                              ...s.placements,
-                              [activeChar]: {
-                                ...placement,
-                                boneRotations: { ...(placement.boneRotations || {}), [activeBoneId]: Number(e.target.value) },
-                              },
-                            },
-                          }))
+                          updateScene((s) => setBoneRotation(s, activeChar, currentTime, activeBoneId, Number(e.target.value)))
                         }
                         style={{ width: '100%' }}
                       />
                     </label>
                     <button
                       onClick={() =>
-                        updateScene((s) => ({
-                          ...s,
-                          keyframes: [
-                            ...(s.keyframes || []),
-                            {
-                              time: currentTime,
-                              who: activeChar,
-                              pose: placement.pose,
-                              poseState: placement.poseState,
-                              boneRotations: { ...(placement.boneRotations || {}) },
-                            },
-                          ],
+                        updateScene((s) => savePose(s, {
+                          ...interpolateKeyframes(s.keyframes, activeChar, currentTime),
+                          time: currentTime, who: activeChar,
+                          boneRotations: { ...placement.boneRotations, ...interpolateKeyframes(s.keyframes, activeChar, currentTime)?.boneRotations },
                         }))
                       }
                       style={{ ...btnSecondary, width: '100%', marginTop: 6, fontSize: 11 }}
@@ -1014,7 +943,7 @@ export const FrameEditor: React.FC = () => {
                     {(scene.mouthOverrides || []).map((ov, i) => (
                       <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 11, background: '#090c12', padding: '5px 8px', borderRadius: 5 }}>
                         <span style={{ cursor: 'pointer' }} onClick={() => seekTo(ov.start * fps)}>
-                          <strong>{ov.who}</strong> · {ov.start}s–{ov.end}s · <span style={{ color: '#f472b6' }}>{ov.shape}</span>
+                          <strong>{ov.who}</strong> Â· {ov.start}sâ€“{ov.end}s Â· <span style={{ color: '#f472b6' }}>{ov.shape}</span>
                         </span>
                         <button
                           onClick={() =>
@@ -1041,7 +970,7 @@ export const FrameEditor: React.FC = () => {
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 5 }}>
                       <span style={{ fontSize: 12, fontWeight: 600, color: '#fbbf24' }}>{seg.displayName || seg.who}</span>
                       <button onClick={() => seekTo(seg.start * fps)} style={{ ...btnTransport, fontSize: 11, padding: '2px 7px' }}>
-                        {formatTimecode(seg.start)} – {formatTimecode(seg.end)}
+                        {formatTimecode(seg.start)} â€“ {formatTimecode(seg.end)}
                       </button>
                     </div>
                     <textarea
@@ -1125,10 +1054,10 @@ export const FrameEditor: React.FC = () => {
             </button>
             <span style={{ color: '#334155' }}>|</span>
             <button onClick={() => moveScene(-1)} style={btnTransport} title="Move scene left">
-              ◀ Move
+              â—€ Move
             </button>
             <button onClick={() => moveScene(1)} style={btnTransport} title="Move scene right">
-              Move ▶
+              Move â–¶
             </button>
             <button onClick={duplicateScene} style={btnTransport} title="Duplicate active scene">
               Duplicate
@@ -1144,10 +1073,10 @@ export const FrameEditor: React.FC = () => {
           {/* Sticky Left Track Headers */}
           <div style={{ width: 120, flexShrink: 0, borderRight: '1px solid #1c2333', background: '#10141f', display: 'flex', flexDirection: 'column', gap: 4, padding: '4px 8px', zIndex: 10 }}>
             <div style={{ height: 22, fontSize: 10, color: '#64748b', display: 'flex', alignItems: 'center', fontWeight: 600 }}>TIMECODE</div>
-            <div style={{ ...trackHeader, color: '#60a5fa' }}>V1 · Video</div>
-            <div style={{ ...trackHeader, color: '#f472b6' }}>V2 · Lip-Sync</div>
-            <div style={{ ...trackHeader, color: '#a5b4fc' }}>T1 · Subtitles</div>
-            <div style={{ ...trackHeader, height: 52, color: '#2dd4bf' }}>A1 · Audio</div>
+            <div style={{ ...trackHeader, color: '#60a5fa' }}>V1 Â· Video</div>
+            <div style={{ ...trackHeader, color: '#f472b6' }}>V2 Â· Lip-Sync</div>
+            <div style={{ ...trackHeader, color: '#a5b4fc' }}>T1 Â· Subtitles</div>
+            <div style={{ ...trackHeader, height: 52, color: '#2dd4bf' }}>A1 Â· Audio</div>
           </div>
 
           {/* Full-Width Track Lanes */}
@@ -1194,7 +1123,7 @@ export const FrameEditor: React.FC = () => {
               })}
             </div>
 
-            {/* V1 · Video Clip */}
+            {/* V1 Â· Video Clip */}
             <div style={trackLane}>
               <div
                 style={{
@@ -1214,12 +1143,12 @@ export const FrameEditor: React.FC = () => {
               >
                 <span>{scene.title}</span>
                 <span style={{ opacity: 0.8 }}>
-                  Zoom {(scene.camera?.zoomStart ?? 1).toFixed(2)}x → {(scene.camera?.zoomEnd ?? 1.05).toFixed(2)}x
+                  Zoom {(scene.camera?.zoomStart ?? 1).toFixed(2)}x â†’ {(scene.camera?.zoomEnd ?? 1.05).toFixed(2)}x
                 </span>
               </div>
             </div>
 
-            {/* V2 · Mouth Keyframes */}
+            {/* V2 Â· Mouth Keyframes */}
             <div style={trackLane}>
               {(scene.mouthOverrides || []).map((ov, i) => {
                 const left = (ov.start / scene.duration) * 100;
@@ -1250,7 +1179,7 @@ export const FrameEditor: React.FC = () => {
               })}
             </div>
 
-            {/* T1 · Subtitles */}
+            {/* T1 Â· Subtitles */}
             <div style={trackLane}>
               {scene.segments.map((seg, i) => {
                 const left = (seg.start / scene.duration) * 100;
@@ -1289,7 +1218,7 @@ export const FrameEditor: React.FC = () => {
               })}
             </div>
 
-            {/* A1 · Audio Waveform */}
+            {/* A1 Â· Audio Waveform */}
             <div style={{ ...trackLane, height: 52, background: '#081214', borderColor: '#134e4a', display: 'flex', alignItems: 'center', gap: 2, padding: '0 4px', boxSizing: 'border-box' }}>
               {waveBars.map((val, idx) => (
                 <div

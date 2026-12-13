@@ -8,11 +8,13 @@ import subprocess
 import sys
 import tempfile
 import wave
+from functools import lru_cache
 from pathlib import Path
 
 from config import resolve_execution_plan
 from hardware import find_ffmpeg_executable, format_summary, probe_system, storycutout_home, write_system_profile
 from tts import RATE, build_scene_audio, list_all_voices
+from timeline import retime_scene
 
 RENDERER_VERSION = "2.1.0"
 
@@ -25,8 +27,8 @@ DIMENSIONS = {
 
 def find_renderer() -> Path:
     candidates = [
-        storycutout_home() / "renderer",
         Path(__file__).resolve().parents[1] / "renderer",
+        storycutout_home() / "renderer",
     ]
     for path in candidates:
         if (path / "node_modules" / "@remotion" / "cli").is_dir():
@@ -111,6 +113,17 @@ def stage_asset_file(rel_or_abs: str | None, project_root: Path, out: Path) -> s
     return f"assets/{rel_dst.as_posix()}"
 
 
+@lru_cache(maxsize=4)
+def renderer_fingerprint(renderer: str) -> str:
+    root = Path(renderer)
+    h = hashlib.sha256()
+    files = list((root / "src").rglob("*")) + [root / "package.json", root / "remotion.config.ts"]
+    for file in sorted(p for p in files if p.is_file()):
+        h.update(file.relative_to(root).as_posix().encode())
+        h.update(file.read_bytes())
+    return h.hexdigest()
+
+
 def compute_chunk_key(payload: dict, out: Path) -> str:
     """Hash normalized render payload + actual file contents of referenced assets."""
     normalized = json.loads(json.dumps(payload))
@@ -133,9 +146,23 @@ def compute_chunk_key(payload: dict, out: Path) -> str:
     for char in normalized.get("characters", {}).values():
         if char.get("sprite"):
             char["sprite"] = _record_asset(char["sprite"])
+        rig = char.get("rigData") or {}
+        for bone in rig.get("bones", []):
+            for key in ("assetSvg", "assetPng"):
+                if bone.get(key):
+                    bone[key] = _record_asset(bone[key])
+        for key, value in (rig.get("visemes") or {}).items():
+            rig["visemes"][key] = _record_asset(value)
     for char in normalized.get("project", {}).get("characters", {}).values():
         if char.get("sprite"):
             char["sprite"] = _record_asset(char["sprite"])
+        rig = char.get("rigData") or {}
+        for bone in rig.get("bones", []):
+            for key in ("assetSvg", "assetPng"):
+                if bone.get(key):
+                    bone[key] = _record_asset(bone[key])
+        for key, value in (rig.get("visemes") or {}).items():
+            rig["visemes"][key] = _record_asset(value)
 
     scene = normalized.get("scene", {})
     for key in ("backdropSvg", "backgroundImage", "videoClip"):
@@ -201,6 +228,7 @@ def resolve_project(
         wav_rel = f"audio/{sid}.wav"
         wav_path = out / wav_rel
         audio_info = build_scene_audio(scene, characters, cache, wav_path, fps=fps, provider=tts_provider)
+        scene = retime_scene(scene, audio_info["segments"], audio_info["duration"])
 
         cast = scene.get("cast")
         if not cast and scene.get("puppet"):
@@ -213,6 +241,7 @@ def resolve_project(
         }
 
         resolved_scene = {
+            **scene,
             "id": sid,
             "title": scene.get("title", f"Scene {idx + 1}"),
             "sky": scene.get("sky", "#352C5A"),
@@ -241,6 +270,7 @@ def resolve_project(
         resolved_scenes.append(resolved_scene)
 
     resolved = {
+        **data,
         "title": data.get("title", "StoryCutout Project"),
         "aspect": resolved_aspect,
         "quality": resolved_quality,
@@ -257,10 +287,20 @@ def _stage_edited_resolved(resolved: dict, project_root: Path, out: Path) -> dic
     for char in resolved.get("characters", {}).values():
         if char.get("sprite"):
             char["sprite"] = stage_asset_file(char["sprite"], project_root, out)
+        rig = char.get("rigData") or {}
+        for bone in rig.get("bones", []):
+            for key in ("assetSvg", "assetPng"):
+                if bone.get(key):
+                    bone[key] = stage_asset_file(bone[key], project_root, out)
+        for key, value in (rig.get("visemes") or {}).items():
+            rig["visemes"][key] = stage_asset_file(value, project_root, out)
     for scene in resolved.get("scenes", []):
         for key in ("backdropSvg", "backgroundImage", "videoClip"):
             if scene.get(key):
                 scene[key] = stage_asset_file(scene[key], project_root, out)
+        for key in ("far", "mid", "nearForeground", "lighting"):
+            if (scene.get("layers") or {}).get(key):
+                scene["layers"][key] = stage_asset_file(scene["layers"][key], project_root, out)
     return resolved
 
 
@@ -378,6 +418,7 @@ def render_project(
                             scene_for_render["layers"][lk] = f"_job_{job_tag}/{lval}"
 
                 payload = {
+                    "rendererFingerprint": renderer_fingerprint(str(renderer)),
                     "project": {"aspect": aspect_key, "quality": eff_quality, "fps": fps, "characters": render_chars},
                     "scene": scene_for_render,
                     "characters": render_chars,
@@ -440,6 +481,42 @@ def render_project(
                         sliced = b"\x00" * need_bytes
                     wf.writeframes(sliced)
 
+            mix = resolved.get("audioMix") or {}
+            soundtrack = full_wav
+            mix_report = None
+            if mix:
+                from audio_mix import mix_audio_stems, synthesize_ambient_bed_wav
+                def stem(name):
+                    value = mix.get(name)
+                    if not value:
+                        return None
+                    candidate = Path(value)
+                    for base in (project_path.parent, out):
+                        p = candidate if candidate.is_absolute() else base / candidate
+                        if p.is_file():
+                            return p
+                    raise FileNotFoundError(f"Missing audio stem: {value}")
+                music, sfx = stem("musicStem"), stem("sfxStem")
+                if not music and mix.get("musicStyle"):
+                    music = synthesize_ambient_bed_wav(ff, tmp / "music.wav", offset, str(mix["musicStyle"]))
+                if not sfx and mix.get("ambient"):
+                    sfx = tmp / "ambience.wav"
+                    with wave.open(str(sfx), "wb") as wf:
+                        wf.setparams((1, 2, RATE, 0, "NONE", "not compressed"))
+                        for i, (sc, dur) in enumerate(zip(resolved["scenes"], chunk_durations)):
+                            needed = round(dur * RATE) * 2
+                            raw = b""
+                            if sc.get("ambient") == "rain":
+                                bed = synthesize_ambient_bed_wav(ff, tmp / f"rain-{i}.wav", dur, "rain")
+                                with wave.open(str(bed), "rb") as rf:
+                                    raw = rf.readframes(rf.getnframes())
+                            wf.writeframes(raw[:needed].ljust(needed, b"\x00"))
+                soundtrack = out / "soundtrack.wav"
+                mix_report = mix_audio_stems(full_wav, soundtrack, music_wav=music, sfx_wav=sfx,
+                                             chant_wav=stem("chantStem"), target_lufs=float(mix.get("targetLufs", -16)),
+                                             max_tp_db=float(mix.get("maxTruePeakDb", -1)), ffmpeg_exe=ff)
+                _atomic_write_json(out / "audio_mix_report.json", mix_report)
+
             concat_txt = tmp / "concat.txt"
             concat_txt.write_text(
                 "\n".join(f"file '{c.as_posix()}'\nduration {dur:.6f}" for c, dur in zip(chunk_files, chunk_durations)),
@@ -461,7 +538,7 @@ def render_project(
                     "-i",
                     str(concat_txt),
                     "-i",
-                    str(full_wav),
+                    str(soundtrack),
                     "-map",
                     "0:v",
                     "-map",
@@ -492,6 +569,7 @@ def render_project(
                 "fps": fps,
                 "frames": total_frames,
                 "duration": round(offset, 3),
+                "audioMix": mix_report,
                 "execution": {
                     "mode": plan["active_mode"],
                     "gpu_active": plan["gpu_active"],
@@ -616,6 +694,7 @@ if __name__ == "__main__":
             quality=args.output_resolution,
             aspect=args.aspect,
             mode=args.mode,
+            fps=args.fps,
         )
         print(json.dumps({"ok": state["status"] == "completed", "projectDir": str(pdir), "state": state["status"]}, ensure_ascii=False))
     elif args.cmd == "resume":
@@ -636,6 +715,7 @@ if __name__ == "__main__":
             quality=proj_meta.get("quality", "4k"),
             aspect=proj_meta.get("aspect", "16:9"),
             mode=proj_meta.get("mode", "automatic"),
+            fps=int(proj_meta.get("fps", 30)),
         )
         print(json.dumps({"ok": state["status"] == "completed", "state": state["status"]}, ensure_ascii=False))
     elif args.cmd == "validate":

@@ -4,7 +4,7 @@ export type ProductionMode = 'automatic' | 'director';
 export type StylePresetId = 'tholu-mythological' | 'indian-2d-katha' | 'vector-suspense';
 export type JointStyle = 'seamless' | 'ink_seam' | 'tholu_rivet';
 export type ViewId = 'front' | 'three_quarter_front' | 'side_left' | 'side_right' | 'three_quarter_back' | 'back';
-export type PoseState = 'stand' | 'walk' | 'sit' | 'lie' | 'peek' | 'submerged_water';
+export type PoseState = 'stand' | 'walk' | 'run' | 'sit' | 'lie' | 'peek' | 'submerged_water';
 
 export type MouthShape = 'auto' | 'rest' | 'closed' | 'wide' | 'round' | 'open' | 'A' | 'E' | 'I' | 'O' | 'U' | 'MBP' | 'FV' | 'L';
 export type PoseMood =

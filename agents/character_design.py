@@ -84,10 +84,16 @@ def extract_characters_from_story(story_text: str, style_preset: str = "indian-2
             ("kokoro:hf_alpha" if gender == "female" else "kokoro:hm_psi", 0.0, 1.0),
         )
         # Keep unique pitch offset when multiple characters share a base voice slot
+        if role == "supernatural_ghost":
+            voice, pitch, speed = ("kokoro:hf_beta" if gender == "female" else "kokoro:hm_omega"), -3.5, 0.90
         pitch = round(pitch + (idx % 3 - 1) * 0.7, 2)
         palette = dict(PALETTES[idx % len(PALETTES)])
+        if style_preset == "vector-suspense":
+            palettes = [("#8E563F", "#634139", "#C7AC7D"), ("#78566E", "#604456", "#D1B08A"), ("#58736B", "#3F5852", "#C7B59B")]
+            palette["cloth"], palette["clothSecondary"], palette["accent"] = palettes[idx % len(palettes)]
+            palette["outline"] = "#3A3030"
         if role == "supernatural_ghost":
-            palette.update({"skin": "#94A3B8", "skinShadow": "#64748B", "cloth": "#312E81", "clothSecondary": "#1E1B4B", "accent": "#A855F7"})
+            palette.update({"skin": "#B8C5BE", "skinShadow": "#80948C", "cloth": "#DBDFD2", "clothSecondary": "#AEBFB6", "accent": "#8C9889"})
         joint_style = (
             "tholu_rivet" if style_preset == "tholu-mythological" else ("seamless" if style_preset == "vector-suspense" else "ink_seam")
         )

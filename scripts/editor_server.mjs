@@ -11,8 +11,8 @@ function getArg(flag, fallback) {
   return idx !== -1 && args[idx + 1] ? args[idx + 1] : fallback;
 }
 
-const projectPath = path.resolve(getArg('--project', 'project.json'));
-const outDir = path.resolve(getArg('--out', 'renders'));
+let projectPath = path.resolve(getArg('--project', 'project.json'));
+let outDir = path.resolve(getArg('--out', 'renders'));
 const homeRenderer = path.join(os.homedir(), '.storycutout', 'renderer');
 const defaultRenderer = fs.existsSync(path.join(homeRenderer, 'dist-editor'))
   ? homeRenderer
@@ -199,6 +199,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (urlPath === '/api/generate' && req.method === 'POST') {
+    if (activeExportChild) return sendJson(res, 409, { ok: false, error: 'A render or generation is already running' });
     try {
       const body = await readBody(req, 1024 * 1024);
       const parsed = JSON.parse(body || '{}');
@@ -210,26 +211,43 @@ const server = http.createServer(async (req, res) => {
       const mode = VALID_MODES.has(parsed.mode) ? parsed.mode : 'automatic';
       const quality = VALID_QUALITIES.has(parsed.quality) ? parsed.quality : 'hd';
       const aspect = VALID_ASPECTS.has(parsed.aspect) ? parsed.aspect : '16:9';
-      const name = String(parsed.title || 'generated-story').replace(/[^a-zA-Z0-9_-]+/g, '-');
+      const name = `${String(parsed.title || 'generated-story').replace(/[^a-zA-Z0-9_-]+/g, '-')}-${Date.now()}`;
 
       const storyFile = path.join(outDir, 'input_story.txt');
       fs.mkdirSync(outDir, { recursive: true });
       fs.writeFileSync(storyFile, storyText, 'utf-8');
 
-      const genArgs = [studioPy, 'create', '--story', storyFile, '--name', name, '--style', stylePreset, '--mode', mode, '--output-resolution', quality, '--aspect', aspect];
+      const genArgs = [studioPy, 'create', '--story', storyFile, '--name', name, '--style', stylePreset, '--mode', mode, '--output-resolution', quality, '--aspect', aspect, '--render'];
       const child = spawnPython(genArgs);
+      activeExportChild = child;
+      activeExportCancelled = false;
+      let responded = false;
       let stdout = '';
       let stderr = '';
       child.stdout.on('data', (d) => (stdout += d.toString()));
       child.stderr.on('data', (d) => (stderr += d.toString()));
-      child.on('error', (err) => sendJson(res, 500, { ok: false, error: String(err) }));
+      child.on('error', (err) => {
+        activeExportChild = null; responded = true;
+        sendJson(res, 500, { ok: false, error: String(err) });
+      });
       child.on('close', (code) => {
+        activeExportChild = null;
+        if (responded) return;
+        responded = true;
         if (code !== 0) return sendJson(res, 500, { ok: false, error: stderr || stdout || `Exited ${code}` });
         try {
           const lines = stdout.trim().split('\n');
-          return sendJson(res, 200, JSON.parse(lines[lines.length - 1]));
-        } catch {
-          return sendJson(res, 200, { ok: true, stdout });
+          const result = JSON.parse(lines[lines.length - 1]);
+          if (!result.ok || !result.projectDir) throw new Error('Generation did not return a completed project');
+          const generatedProject = path.join(result.projectDir, 'project.json');
+          const generatedOut = path.join(result.projectDir, '14_final_export');
+          if (!fs.existsSync(generatedProject) || !fs.existsSync(path.join(generatedOut, 'project.resolved.json'))
+              || !fs.existsSync(path.join(generatedOut, `${quality}.mp4`))) throw new Error('Generated project export is incomplete');
+          projectPath = generatedProject;
+          outDir = generatedOut;
+          return sendJson(res, 200, result);
+        } catch (err) {
+          return sendJson(res, 500, { ok: false, error: String(err) });
         }
       });
     } catch (err) {
@@ -356,6 +374,7 @@ const server = http.createServer(async (req, res) => {
     if (isInsideDir(target, subRoot) && serveFile(res, target)) return;
     return sendJson(res, 404, { error: 'Asset not found' });
   }
+  if (urlPath.startsWith('/api/')) return sendJson(res, 404, {ok: false, error: 'Unknown API route'});
 
   const relStatic = urlPath === '/' ? 'index.html' : urlPath.replace(/^\/+/, '');
   const staticTarget = path.resolve(distDir, relStatic);

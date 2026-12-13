@@ -84,6 +84,7 @@ def build_character_rig(profile: dict, parts_manifest: dict, char_dir: Path, vie
     optional_overlays = [
         ("beard", "head", 38, 14, 0, -14, 21),
         ("saree_pallu", "upper_torso", 60, 20, 0, -96, 23),
+        ("saree_skirt", "pelvis", 75, 10, 0, -12, 17),
         ("dhoti_cover", "pelvis", 56, 14, 0, -14, 16),
         ("turban", "head", 64, 42, 0, -76, 25),
         ("crown", "head", 55, 50, 0, -84, 25),

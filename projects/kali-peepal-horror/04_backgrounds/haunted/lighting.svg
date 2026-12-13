@@ -1,4 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 7680 4320" width="7680" height="4320">
-  <defs><linearGradient id="beam" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#FEF08A" stop-opacity="0.16"/><stop offset="100%" stop-color="#FEF08A" stop-opacity="0"/></linearGradient></defs>
-  <polygon points="5222,0 6758,0 3686,4320 1536,4320" fill="url(#beam)"/>
-</svg>

@@ -67,10 +67,11 @@ def main() -> None:
 
     print("[4/5] Setting up Scripts, Agents, Providers, Presets, Remotion & NLE Editor...")
     copy_tree(REPO_DIR / "scripts", SCRIPTS_DIR, {"__pycache__"})
-    for runtime_dir in ("agents", "providers", "presets", "schemas", "knowledge"):
+    for runtime_dir in ("agents", "providers", "presets", "schemas"):
         src_dir = REPO_DIR / runtime_dir
         if src_dir.is_dir():
             copy_tree(src_dir, HOME_DIR / runtime_dir, {"__pycache__"})
+    run([str(py), str(REPO_DIR / "scripts" / "runtime_sync.py"), str(REPO_DIR / "knowledge"), str(HOME_DIR / "knowledge")])
     cfg_dst = HOME_DIR / "config.yaml"
     if not cfg_dst.is_file() and (REPO_DIR / "config.yaml").is_file():
         shutil.copy2(REPO_DIR / "config.yaml", cfg_dst)
@@ -94,7 +95,7 @@ def main() -> None:
     run([str(py), str(SCRIPTS_DIR / "hardware.py"), "--write"])
     plugin_target = Path.home() / ".gemini/config/plugins/storycutout"
     plugin_target.parent.mkdir(parents=True, exist_ok=True)
-    copy_tree(REPO_DIR, plugin_target, {".venv", "node_modules", "renders", "out", ".git", "__pycache__"})
+    copy_tree(REPO_DIR, plugin_target, {".venv", "node_modules", "renders", "out", ".git", "__pycache__", ".cache", "cache", "models", ".revisions", "13_render", "14_final_export"})
     print(f"  -> Installed plugin at {plugin_target}")
 
     for rel in (".gemini/config/skills", ".codex/skills", ".claude/skills", ".cursor/skills"):

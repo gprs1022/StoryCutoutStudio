@@ -44,12 +44,14 @@ $ScriptsDir = Join-Path $HomeDir "scripts"
 if (Test-Path $ScriptsDir) { Remove-Item $ScriptsDir -Recurse -Force }
 New-Item -ItemType Directory -Force -Path $ScriptsDir | Out-Null
 Copy-Item (Join-Path $RepoDir "scripts\*") $ScriptsDir -Recurse -Force
-foreach ($mod in @("agents", "providers", "presets", "schemas", "knowledge")) {
+foreach ($mod in @("agents", "providers", "presets", "schemas")) {
     $srcMod = Join-Path $RepoDir $mod
     $dstMod = Join-Path $HomeDir $mod
     if (Test-Path $dstMod) { Remove-Item $dstMod -Recurse -Force }
     if (Test-Path $srcMod) { Copy-Item $srcMod $dstMod -Recurse -Force }
 }
+& $PyExe (Join-Path $RepoDir "scripts/runtime_sync.py") (Join-Path $RepoDir "knowledge") (Join-Path $HomeDir "knowledge")
+if ($LASTEXITCODE -ne 0) { throw "Knowledge defaults sync failed" }
 $CfgDst = Join-Path $HomeDir "config.yaml"
 if (-not (Test-Path $CfgDst)) { Copy-Item (Join-Path $RepoDir "config.yaml") $CfgDst -Force }
 Set-Content -Path (Join-Path $HomeDir "storycutout.cmd") -Value "@echo off`r`n`"$PyExe`" `"$(Join-Path $ScriptsDir 'studio.py')`" %*" -Encoding Ascii

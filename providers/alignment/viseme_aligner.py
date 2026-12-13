@@ -64,6 +64,7 @@ def align_dialogue_line(
     text: str,
     duration: float | None = None,
     start_offset: float = 0.0,
+    energy_frames: list[float] | None = None,
 ) -> dict:
     """Return viseme cues and word timings within [start_offset, start_offset + duration]."""
     rhubarb = shutil.which("rhubarb")
@@ -94,7 +95,7 @@ def align_dialogue_line(
                     "wordTimings": _word_timings_from_text(text, start_offset, dur),
                 }
 
-    energies: list[float] = []
+    energies: list[float] = list(energy_frames or [])
     if wav_path and wav_path.is_file():
         wav_dur, energies = _wav_duration_and_energy(wav_path)
         dur = float(duration if duration is not None else wav_dur)

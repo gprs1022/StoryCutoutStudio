@@ -25,12 +25,13 @@ echo "[3/4] Syncing runtime modules and rebuilding NLE Frame Editor..."
 rm -rf "$SCRIPTS_DIR"
 mkdir -p "$SCRIPTS_DIR" "$RENDERER_DIR"
 cp -R "$REPO_DIR/scripts/"* "$SCRIPTS_DIR/"
-for mod in agents providers presets schemas knowledge; do
+for mod in agents providers presets schemas; do
   rm -rf "$HOME_DIR/$mod"
   if [ -d "$REPO_DIR/$mod" ]; then
     cp -R "$REPO_DIR/$mod" "$HOME_DIR/$mod"
   fi
 done
+"$PY_EXE" "$REPO_DIR/scripts/runtime_sync.py" "$REPO_DIR/knowledge" "$HOME_DIR/knowledge"
 if [ ! -f "$HOME_DIR/config.yaml" ] && [ -f "$REPO_DIR/config.yaml" ]; then
   cp "$REPO_DIR/config.yaml" "$HOME_DIR/config.yaml"
 fi

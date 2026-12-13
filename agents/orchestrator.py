@@ -51,7 +51,7 @@ DAG_TASKS = [
     ("production_learning", ["rendering"]),
 ]
 
-VALID_STATES = {"pending", "running", "completed", "failed", "waiting_for_approval", "cancelled"}
+VALID_STATES = {"pending", "running", "completed", "deferred", "failed", "waiting_for_approval", "cancelled"}
 
 
 class ProductionOrchestrator:
@@ -98,6 +98,7 @@ class ProductionOrchestrator:
         quality: str = "4k",
         aspect: str = "16:9",
         mode: str = "automatic",
+        fps: int = 30,
     ) -> dict:
         self.state["cancelled"] = False
         self.state["status"] = "running"
@@ -113,6 +114,7 @@ class ProductionOrchestrator:
             "quality": quality,
             "aspect": aspect,
             "mode": mode,
+            "fps": fps,
             "plan": resolve_execution_plan(project_dir=self.project_dir),
         }
 
@@ -123,16 +125,31 @@ class ProductionOrchestrator:
         proj_file = self.project_dir / "project.json"
         if proj_file.is_file():
             ctx["project"] = json.loads(proj_file.read_text(encoding="utf-8-sig"))
+        ctx["locations"] = self.state["artifacts"].get("locations", {})
+        lips_file = self.project_dir / "08_lipsync" / "lipsync.json"
+        if lips_file.is_file():
+            ctx["lipsync"] = json.loads(lips_file.read_text(encoding="utf-8-sig"))
+        ctx["arjun_ref"] = self.state["artifacts"].get("constructionReference")
+        # Old versions marked the render complete even when no export was requested.
+        export = self.state["artifacts"].get("finalExport", {})
+        settings = {"quality": quality, "aspect": aspect}
+        if execute_render and (not export.get("video") or not Path(export["video"]).is_file()
+                               or self.state["artifacts"].get("renderSettings") != settings):
+            self.state["tasks"]["rendering"]["status"] = "pending"
 
         for task_name, deps in DAG_TASKS:
             if self.state.get("cancelled"):
                 break
             t_rec = self.state["tasks"][task_name]
+            if task_name == "rendering" and not execute_render and t_rec["status"] != "completed":
+                t_rec["status"] = "deferred"
+                self._save_state()
+                continue
             if t_rec["status"] == "completed":
                 if stop_after == task_name:
                     break
                 continue
-            if any(self.state["tasks"][d]["status"] != "completed" for d in deps):
+            if any(self.state["tasks"][d]["status"] not in {"completed", "deferred"} for d in deps):
                 t_rec["status"] = "failed"
                 t_rec["error"] = f"Unmet dependencies: {deps}"
                 self.state["status"] = "failed"
@@ -176,6 +193,7 @@ class ProductionOrchestrator:
                 prof_path = fla_importer.import_fla_reference(Path(ctx["fla_reference"]), ref_dir)
                 arjun_profile = json.loads(prof_path.read_text(encoding="utf-8-sig"))
             ctx["arjun_ref"] = arjun_profile
+            self.state["artifacts"]["constructionReference"] = arjun_profile
 
         elif task_name == "screenplay":
             sp = analyze_story_to_screenplay(
@@ -296,14 +314,14 @@ class ProductionOrchestrator:
                     cast = sc.get("cast") or list(characters.keys())
                     placements = {}
                     for idx, cid in enumerate(cast):
-                        x_pos = 0.32 if len(cast) > 1 and idx == 0 else (0.68 if len(cast) > 1 else 0.5)
+                        x_pos = 0.5 if len(cast) == 1 else 0.28 + idx * 0.44 / (len(cast) - 1)
                         placements[cid] = {
-                            "fromX": max(0.12, x_pos - 0.14) if idx == 0 else min(0.88, x_pos + 0.14),
-                            "fromY": 0.60,
+                            "fromX": x_pos,
+                            "fromY": 0.48,
                             "x": x_pos,
-                            "y": 0.60,
+                            "y": 0.48,
                             "facing": "right" if idx == 0 else "left",
-                            "scale": 1.0,
+                            "scale": 1.65,
                             "pose": "idle",
                             "poseState": "stand",
                         }
@@ -325,7 +343,7 @@ class ProductionOrchestrator:
                             "visemes": al.get("visemes", []),
                             "wordTimings": al.get("wordTimings", []),
                         })
-                        lines.append({"id": sh["shotId"], "who": sh["who"], "text": sh["dialogue"], "at": sh_start})
+                        lines.append({"id": sh["shotId"], "who": sh["who"], "text": sh["dialogue"]})
 
                     def _rel(p_str: str | None) -> str | None:
                         if not p_str:
@@ -341,7 +359,8 @@ class ProductionOrchestrator:
                         "title": sc["title"],
                         "locationId": sc["locationId"],
                         "duration": dur,
-                        "fps": 30,
+                        "fps": ctx["fps"],
+                        "timingMode": "estimated",
                         "layers": {
                             "far": _rel(loc_meta.get("far")),
                             "mid": _rel(loc_meta.get("mid")),
@@ -349,14 +368,15 @@ class ProductionOrchestrator:
                             "lighting": _rel(loc_meta.get("lighting")),
                         },
                         "cast": cast,
+                        "characterRoles": {ch["id"]: ch["role"] for ch in sp["characters"]},
                         "placements": placements,
                         "lines": lines,
                         "segments": segments,
-                        "envelope": [0.3] * max(1, round(dur * 30)),
+                        "envelope": [0.3] * max(1, round(dur * ctx["fps"])),
                         "mouthOverrides": [],
                     }
                     apply_cinematography_and_vfx(scene_obj, sc, ctx["style_preset"], dur)
-                    scene_obj["keyframes"] = generate_scene_acting_keyframes(scene_obj, dur, fps=30)
+                    scene_obj["keyframes"] = generate_scene_acting_keyframes(scene_obj, dur, fps=ctx["fps"])
                     scenes.append(scene_obj)
 
                 project_data = {
@@ -367,10 +387,11 @@ class ProductionOrchestrator:
                     "stylePreset": ctx["style_preset"],
                     "aspect": ctx["aspect"],
                     "quality": ctx["quality"],
-                    "fps": 30,
+                    "fps": ctx["fps"],
                     "characters": characters,
                     "locations": locs,
-                    "audioMix": {"targetLufs": -16.0, "maxTruePeakDb": -1.0},
+                    "audioMix": {"targetLufs": -16.0, "maxTruePeakDb": -1.0, "ambient": True,
+                                 "musicStyle": "suspense" if ctx["style_preset"] == "vector-suspense" else "drone"},
                     "scenes": scenes,
                 }
                 project_store.atomic_save_project(self.project_dir / "project.json", project_data)
@@ -395,12 +416,11 @@ class ProductionOrchestrator:
                     aspect=ctx["aspect"],
                 )
                 self.state["artifacts"]["finalExport"] = res
+                self.state["artifacts"]["renderSettings"] = {"quality": ctx["quality"], "aspect": ctx["aspect"]}
 
         elif task_name == "production_learning":
-            knowledge.record_asset_feedback(
-                asset_id=ctx["project"]["projectId"],
-                asset_type="project_style",
-                category="Preferred style",
-                metadata={"stylePreset": ctx["style_preset"]},
-                notes="Auto-recorded completed pipeline style",
-            )
+            # Successful execution is not a user approval of the artwork.
+            self.state["artifacts"]["productionSummary"] = {
+                "projectId": ctx["project"]["projectId"], "stylePreset": ctx["style_preset"],
+                "rendered": bool(self.state["artifacts"].get("finalExport")),
+            }
