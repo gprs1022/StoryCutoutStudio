@@ -5,8 +5,6 @@ from pathlib import Path
 import sys
 from threading import Lock
 
-import numpy as np
-
 # Stable project ID, display name, group, timbre variant, speed, pitch.
 PRESETS = {
     "hi:veer": ("वीर · गंभीर", "पुरुष", "m3", 140, 34),
@@ -46,6 +44,7 @@ def engine():
 
 
 def samples(voice,text):
+    import numpy as np
     _,_,variant,speed,pitch = PRESETS[voice]
     chunks = []
     @_CALLBACK

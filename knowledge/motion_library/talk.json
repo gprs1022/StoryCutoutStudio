@@ -1,0 +1,32 @@
+{
+  "id": "talk",
+  "loop": true,
+  "duration": 1.4,
+  "poseState": "stand",
+  "keyframes": [
+    {
+      "t": 0.0,
+      "bones": {
+        "head": -3,
+        "upper_arm_right": -18,
+        "forearm_right": -26
+      }
+    },
+    {
+      "t": 0.7,
+      "bones": {
+        "head": 5,
+        "upper_arm_right": -34,
+        "forearm_right": -48
+      }
+    },
+    {
+      "t": 1.4,
+      "bones": {
+        "head": -3,
+        "upper_arm_right": -18,
+        "forearm_right": -26
+      }
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Composition, getInputProps } from 'remotion';
-import { StoryScene, StorySceneProps } from './StoryScene';
+import { StoryScene } from './StoryScene';
 import { CharacterConfig, DIMENSIONS, SceneData, StoryProject } from './types';
 
 type RenderInputProps = {
@@ -41,7 +41,7 @@ export const RemotionRoot: React.FC = () => {
   const durationInFrames = Math.max(1, Math.round(scene.duration * fps));
 
   return (
-    <Composition<StorySceneProps>
+    <Composition
       id="StoryScene"
       component={StoryScene}
       durationInFrames={durationInFrames}

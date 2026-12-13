@@ -21,9 +21,25 @@ if [ -x "$PY_EXE" ]; then
   "$PY_EXE" -m pip install -q -r "$REPO_DIR/requirements.txt"
 fi
 
-echo "[3/4] Syncing scripts and rebuilding NLE Frame Editor..."
+echo "[3/4] Syncing runtime modules and rebuilding NLE Frame Editor..."
+rm -rf "$SCRIPTS_DIR"
 mkdir -p "$SCRIPTS_DIR" "$RENDERER_DIR"
 cp -R "$REPO_DIR/scripts/"* "$SCRIPTS_DIR/"
+for mod in agents providers presets schemas; do
+  rm -rf "$HOME_DIR/$mod"
+  if [ -d "$REPO_DIR/$mod" ]; then
+    cp -R "$REPO_DIR/$mod" "$HOME_DIR/$mod"
+  fi
+done
+"$PY_EXE" "$REPO_DIR/scripts/runtime_sync.py" "$REPO_DIR/knowledge" "$HOME_DIR/knowledge"
+if [ ! -f "$HOME_DIR/config.yaml" ] && [ -f "$REPO_DIR/config.yaml" ]; then
+  cp "$REPO_DIR/config.yaml" "$HOME_DIR/config.yaml"
+fi
+cat > "$HOME_DIR/storycutout" <<EOF
+#!/usr/bin/env bash
+exec "$PY_EXE" "$SCRIPTS_DIR/studio.py" "\$@"
+EOF
+chmod +x "$HOME_DIR/storycutout"
 rm -rf "$RENDERER_DIR/src" "$RENDERER_DIR/public"
 cp -R "$REPO_DIR/renderer/package.json" "$REPO_DIR/renderer/tsconfig.json" "$REPO_DIR/renderer/remotion.config.ts" "$REPO_DIR/renderer/index.html" "$REPO_DIR/renderer/vite.config.ts" "$RENDERER_DIR/"
 cp -R "$REPO_DIR/renderer/src" "$REPO_DIR/renderer/public" "$RENDERER_DIR/"

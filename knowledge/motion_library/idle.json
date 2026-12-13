@@ -1,0 +1,35 @@
+{
+  "id": "idle",
+  "loop": true,
+  "duration": 2.0,
+  "poseState": "stand",
+  "keyframes": [
+    {
+      "t": 0.0,
+      "bones": {
+        "upper_torso": 0,
+        "head": 0,
+        "upper_arm_left": 4,
+        "upper_arm_right": -4
+      }
+    },
+    {
+      "t": 1.0,
+      "bones": {
+        "upper_torso": 1.5,
+        "head": -2,
+        "upper_arm_left": 7,
+        "upper_arm_right": -7
+      }
+    },
+    {
+      "t": 2.0,
+      "bones": {
+        "upper_torso": 0,
+        "head": 0,
+        "upper_arm_left": 4,
+        "upper_arm_right": -4
+      }
+    }
+  ]
+}

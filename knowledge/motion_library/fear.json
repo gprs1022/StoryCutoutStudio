@@ -1,0 +1,41 @@
+{
+  "id": "fear",
+  "loop": true,
+  "duration": 0.8,
+  "poseState": "stand",
+  "keyframes": [
+    {
+      "t": 0.0,
+      "bones": {
+        "upper_torso": -8,
+        "head": -10,
+        "upper_arm_left": -45,
+        "forearm_left": -75,
+        "upper_arm_right": 45,
+        "forearm_right": 75
+      }
+    },
+    {
+      "t": 0.4,
+      "bones": {
+        "upper_torso": -10,
+        "head": -12,
+        "upper_arm_left": -52,
+        "forearm_left": -82,
+        "upper_arm_right": 52,
+        "forearm_right": 82
+      }
+    },
+    {
+      "t": 0.8,
+      "bones": {
+        "upper_torso": -8,
+        "head": -10,
+        "upper_arm_left": -45,
+        "forearm_left": -75,
+        "upper_arm_right": 45,
+        "forearm_right": 75
+      }
+    }
+  ]
+}

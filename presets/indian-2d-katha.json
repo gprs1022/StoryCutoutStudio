@@ -1,0 +1,24 @@
+{
+  "id": "indian-2d-katha",
+  "displayName": "Indian 2D Katha Cartoon (Kamil & Painterly Folk Style)",
+  "jointStyle": "ink_seam",
+  "defaultAspect": "16:9",
+  "defaultFps": 30,
+  "cameraStyle": {
+    "preferWideTheatrical": false,
+    "allowPanTilt": true,
+    "backgroundBlurPx": 6,
+    "vignette": 0.15,
+    "rimGlow": false,
+    "frequentBeatCuts": true,
+    "propInsertShots": true
+  },
+  "subtitleStyle": {
+    "mode": "clean_shadow",
+    "uppercase": false,
+    "fontFamily": "Segoe UI, sans-serif",
+    "textColor": "#FFFDF5",
+    "highlightColor": "#FBBF24",
+    "cardBackground": "none"
+  }
+}

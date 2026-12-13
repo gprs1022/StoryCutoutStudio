@@ -1,0 +1,22 @@
+{
+  "id": "tholu-mythological",
+  "displayName": "Tholu Mythological Cutout (Maya Effects Style)",
+  "jointStyle": "tholu_rivet",
+  "defaultAspect": "16:9",
+  "defaultFps": 30,
+  "cameraStyle": {
+    "preferWideTheatrical": true,
+    "allowPanTilt": true,
+    "backgroundBlurPx": 0,
+    "vignette": 0.25,
+    "rimGlow": true
+  },
+  "subtitleStyle": {
+    "mode": "serif_keyword",
+    "uppercase": true,
+    "fontFamily": "Georgia, serif",
+    "textColor": "#FFFFFF",
+    "highlightColor": "#22D3EE",
+    "cardBackground": "none"
+  }
+}
