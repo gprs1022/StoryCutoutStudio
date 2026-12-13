@@ -1,0 +1,38 @@
+{
+  "id": "namaste",
+  "loop": false,
+  "duration": 1.2,
+  "poseState": "stand",
+  "keyframes": [
+    {
+      "t": 0.0,
+      "bones": {
+        "head": 0,
+        "upper_arm_left": 0,
+        "forearm_left": 0,
+        "upper_arm_right": 0,
+        "forearm_right": 0
+      }
+    },
+    {
+      "t": 0.6,
+      "bones": {
+        "head": 12,
+        "upper_arm_left": -42,
+        "forearm_left": -95,
+        "upper_arm_right": 42,
+        "forearm_right": 95
+      }
+    },
+    {
+      "t": 1.2,
+      "bones": {
+        "head": 10,
+        "upper_arm_left": -42,
+        "forearm_left": -95,
+        "upper_arm_right": 42,
+        "forearm_right": 95
+      }
+    }
+  ]
+}

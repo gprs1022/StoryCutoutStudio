@@ -1,9 +1,21 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Player, PlayerRef } from '@remotion/player';
 import { StoryScene } from '../StoryScene';
-import { AmbientEffect, AspectRatio, DIMENSIONS, MouthShape, PoseMood, QualityPreset, StoryProject } from '../types';
+import {
+  AmbientEffect,
+  AspectRatio,
+  DIMENSIONS,
+  MouthShape,
+  PoseMood,
+  PoseState,
+  ProductionMode,
+  QualityPreset,
+  SceneData,
+  StoryProject,
+  StylePresetId,
+} from '../types';
 
-type InspectorTab = 'scene' | 'character' | 'subtitles';
+type InspectorTab = 'scene' | 'character' | 'subtitles' | 'story';
 
 function formatTimecode(sec: number): string {
   const m = Math.floor(sec / 60);
@@ -19,18 +31,28 @@ export const FrameEditor: React.FC = () => {
   const [isPlaying, setIsPlaying] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
   const [selectedChar, setSelectedChar] = useState<string>('');
+  const [selectedBone, setSelectedBone] = useState<string>('upper_arm_right');
   const [activeTab, setActiveTab] = useState<InspectorTab>('scene');
   const [timelineZoom, setTimelineZoom] = useState(1);
   const [exportQuality, setExportQuality] = useState<QualityPreset>('hd');
+  const [isExporting, setIsExporting] = useState(false);
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [storyDraft, setStoryDraft] = useState('');
+  const [undoStack, setUndoStack] = useState<StoryProject[]>([]);
+  const [redoStack, setRedoStack] = useState<StoryProject[]>([]);
   const [status, setStatus] = useState('Ready');
   const [isDraggingPlayhead, setIsDraggingPlayhead] = useState(false);
 
   const playerRef = useRef<PlayerRef>(null);
   const trackAreaRef = useRef<HTMLDivElement>(null);
+  const keyHandlerRef = useRef<(e: KeyboardEvent) => void>(() => {});
 
   useEffect(() => {
     fetch('/api/project')
-      .then((r) => r.json())
+      .then(async (r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.json();
+      })
       .then((data: StoryProject) => {
         setProject(data);
         setExportQuality(data.quality || 'hd');
@@ -76,30 +98,32 @@ export const FrameEditor: React.FC = () => {
   };
 
   // Keyboard shortcuts: Space, ArrowLeft, ArrowRight, Home, End
+  keyHandlerRef.current = (e: KeyboardEvent) => {
+    const tag = (e.target as HTMLElement)?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    if (e.code === 'Space') {
+      e.preventDefault();
+      togglePlay();
+    } else if (e.code === 'ArrowLeft') {
+      e.preventDefault();
+      seekTo(frame - (e.shiftKey ? 10 : 1));
+    } else if (e.code === 'ArrowRight') {
+      e.preventDefault();
+      seekTo(frame + (e.shiftKey ? 10 : 1));
+    } else if (e.code === 'Home') {
+      e.preventDefault();
+      seekTo(0);
+    } else if (e.code === 'End') {
+      e.preventDefault();
+      seekTo(totalFrames - 1);
+    }
+  };
+
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const tag = (e.target as HTMLElement)?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-      if (e.code === 'Space') {
-        e.preventDefault();
-        togglePlay();
-      } else if (e.code === 'ArrowLeft') {
-        e.preventDefault();
-        seekTo(frame - (e.shiftKey ? 10 : 1));
-      } else if (e.code === 'ArrowRight') {
-        e.preventDefault();
-        seekTo(frame + (e.shiftKey ? 10 : 1));
-      } else if (e.code === 'Home') {
-        e.preventDefault();
-        seekTo(0);
-      } else if (e.code === 'End') {
-        e.preventDefault();
-        seekTo(totalFrames - 1);
-      }
-    };
+    const onKey = (e: KeyboardEvent) => keyHandlerRef.current(e);
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  });
+  }, []);
 
   if (!project || !scene) {
     return (
@@ -119,16 +143,47 @@ export const FrameEditor: React.FC = () => {
       : Array.from(new Set(scene.segments.map((s) => s.who))).filter((id) => Boolean(project.characters[id]));
 
   const activeChar = selectedChar && project.characters[selectedChar] ? selectedChar : castIds[0] || '';
+  const activeCharConfig = project.characters[activeChar];
   const placement = scene.placements?.[activeChar] || { x: 0.5, y: 0.6, scale: 1.0, pose: 'idle' as PoseMood };
+  const rigBones = activeCharConfig?.rigData?.bones || [];
+  const activeBoneObj = rigBones.find((b) => b.id === selectedBone) || rigBones[0];
+  const activeBoneId = activeBoneObj?.id || selectedBone;
 
-  const updateScene = (updater: (s: typeof scene) => typeof scene) => {
+  const commitProject = (updater: (prev: StoryProject) => StoryProject) => {
     setProject((prev) => {
       if (!prev) return prev;
-      return { ...prev, scenes: prev.scenes.map((s, i) => (i === sceneIdx ? updater(s) : s)) };
+      setUndoStack((u) => [...u.slice(-19), prev]);
+      setRedoStack([]);
+      return updater(prev);
     });
   };
 
-  const sliceSegments = (segs: typeof scene.segments, fromSec: number, toSec: number) =>
+  const undo = () => {
+    if (undoStack.length === 0 || !project) return;
+    const prev = undoStack[undoStack.length - 1];
+    setUndoStack((u) => u.slice(0, -1));
+    setRedoStack((r) => [...r, project]);
+    setProject(prev);
+    setStatus('Undid change');
+  };
+
+  const redo = () => {
+    if (redoStack.length === 0 || !project) return;
+    const nxt = redoStack[redoStack.length - 1];
+    setRedoStack((r) => r.slice(0, -1));
+    setUndoStack((u) => [...u, project]);
+    setProject(nxt);
+    setStatus('Redid change');
+  };
+
+  const updateScene = (updater: (s: SceneData) => SceneData) => {
+    commitProject((prev) => ({
+      ...prev,
+      scenes: prev.scenes.map((s, i) => (i === sceneIdx ? updater(s) : s)),
+    }));
+  };
+
+  const sliceSegments = (segs: SceneData['segments'], fromSec: number, toSec: number) =>
     segs
       .filter((s) => s.end > fromSec && s.start < toSec)
       .map((s) => ({
@@ -137,7 +192,7 @@ export const FrameEditor: React.FC = () => {
         end: Number(Math.max(0.05, Math.min(toSec - fromSec, s.end - fromSec)).toFixed(3)),
       }));
 
-  const sliceOverrides = (ovs: typeof scene.mouthOverrides, fromSec: number, toSec: number) =>
+  const sliceOverrides = (ovs: SceneData['mouthOverrides'], fromSec: number, toSec: number) =>
     (ovs || [])
       .filter((o) => o.end > fromSec && o.start < toSec)
       .map((o) => ({
@@ -277,27 +332,91 @@ export const FrameEditor: React.FC = () => {
     seekTo(ratio * (totalFrames - 1));
   };
 
-  const saveProject = async () => {
-    setStatus('Saving...');
-    const res = await fetch('/api/project', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(project),
-    });
-    const data = await res.json();
-    setStatus(data.ok ? 'Saved' : `Save failed: ${data.error}`);
+  const saveProject = async (): Promise<boolean> => {
+    try {
+      setStatus('Saving...');
+      const res = await fetch('/api/project', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(project),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        setStatus(`Save failed: ${data.error || res.statusText}`);
+        return false;
+      }
+      setStatus('Saved');
+      return true;
+    } catch (err) {
+      setStatus(`Save failed: ${err instanceof Error ? err.message : String(err)}`);
+      return false;
+    }
   };
 
   const exportVideo = async () => {
-    await saveProject();
+    if (isExporting) return;
+    const saved = await saveProject();
+    if (!saved) return;
+    setIsExporting(true);
     setStatus(`Exporting ${exportQuality.toUpperCase()}...`);
-    const res = await fetch('/api/export', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ quality: exportQuality, aspect: project.aspect }),
-    });
-    const data = await res.json();
-    setStatus(data.ok ? `Exported: ${data.video}` : `Export failed: ${data.error}`);
+    try {
+      const res = await fetch('/api/export', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ quality: exportQuality, aspect: project.aspect }),
+      });
+      const data = await res.json();
+      if (data.cancelled) {
+        setStatus('Export cancelled');
+      } else if (!res.ok || !data.ok) {
+        setStatus(`Export failed: ${data.error || res.statusText}`);
+      } else {
+        setStatus(`Exported: ${data.video}`);
+      }
+    } catch (err) {
+      setStatus(`Export failed: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  const cancelExport = async () => {
+    try {
+      await fetch('/api/export/cancel', { method: 'POST' });
+      setStatus('Cancelling export...');
+    } catch {
+      // Ignore network errors on cancel
+    }
+  };
+
+  const generateFullAnimation = async () => {
+    if (!storyDraft.trim() || isGenerating) return;
+    setIsGenerating(true);
+    setStatus('Generating full story project...');
+    try {
+      const res = await fetch('/api/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          story: storyDraft,
+          title: project.title,
+          stylePreset: project.stylePreset || 'indian-2d-katha',
+          mode: project.mode || 'automatic',
+          quality: exportQuality,
+          aspect: project.aspect,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        setStatus(`Generate failed: ${data.error || res.statusText}`);
+      } else {
+        setStatus(`Generated project: ${data.projectDir}`);
+      }
+    } catch (err) {
+      setStatus(`Generate failed: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setIsGenerating(false);
+    }
   };
 
   const barCount = Math.min(140, Math.max(60, scene.envelope.length));
@@ -348,9 +467,28 @@ export const FrameEditor: React.FC = () => {
           <span style={{ fontSize: 12, color: status.includes('failed') || status.startsWith('Error') ? '#f87171' : '#34d399', marginRight: 6 }}>
             {status}
           </span>
+          <button onClick={undo} disabled={undoStack.length === 0} style={btnTransport} title="Undo">Undo</button>
+          <button onClick={redo} disabled={redoStack.length === 0} style={btnTransport} title="Redo">Redo</button>
+          <select
+            value={project.mode || 'director'}
+            onChange={(e) => commitProject((p) => ({ ...p, mode: e.target.value as ProductionMode }))}
+            style={selectStyle}
+          >
+            <option value="director">Director Mode</option>
+            <option value="automatic">Automatic Mode</option>
+          </select>
+          <select
+            value={project.stylePreset || 'indian-2d-katha'}
+            onChange={(e) => commitProject((p) => ({ ...p, stylePreset: e.target.value as StylePresetId }))}
+            style={selectStyle}
+          >
+            <option value="indian-2d-katha">Indian 2D Katha</option>
+            <option value="tholu-mythological">Tholu Mythological</option>
+            <option value="vector-suspense">Vector Suspense</option>
+          </select>
           <select
             value={project.aspect}
-            onChange={(e) => setProject({ ...project, aspect: e.target.value as AspectRatio })}
+            onChange={(e) => commitProject((p) => ({ ...p, aspect: e.target.value as AspectRatio }))}
             style={selectStyle}
           >
             <option value="9:16">9:16 Vertical</option>
@@ -365,13 +503,20 @@ export const FrameEditor: React.FC = () => {
             <option value="preview">Preview</option>
             <option value="hd">Full HD 1080p</option>
             <option value="4k">4K Ultra 2160p</option>
+            <option value="8k">8K Master</option>
           </select>
-          <button onClick={saveProject} style={btnSecondary}>
+          <button onClick={saveProject} style={btnSecondary} disabled={isExporting}>
             Save
           </button>
-          <button onClick={exportVideo} style={btnPrimary}>
-            Export MP4
-          </button>
+          {isExporting ? (
+            <button onClick={cancelExport} style={{ ...btnPrimary, background: '#ef4444', color: '#fff' }}>
+              Cancel Export
+            </button>
+          ) : (
+            <button onClick={exportVideo} style={btnPrimary}>
+              Export MP4
+            </button>
+          )}
         </div>
       </header>
 
@@ -388,6 +533,13 @@ export const FrameEditor: React.FC = () => {
                 characters: project.characters,
                 audioSrc: scene.audioFile ? `/${scene.audioFile}` : undefined,
                 assetBaseUrl: '/',
+                selectedCharId: activeChar,
+                selectedBoneId: activeBoneId,
+                onSelectBone: (cid: string, bid: string) => {
+                  setSelectedChar(cid);
+                  setSelectedBone(bid);
+                  setActiveTab('character');
+                },
               }}
               durationInFrames={totalFrames}
               fps={fps}
@@ -442,8 +594,9 @@ export const FrameEditor: React.FC = () => {
             {(
               [
                 ['scene', 'Scene'],
-                ['character', 'Characters'],
+                ['character', 'Rig / Char'],
                 ['subtitles', 'Subtitles'],
+                ['story', 'Generate'],
               ] as [InspectorTab, string][]
             ).map(([key, label]) => (
               <button
@@ -522,6 +675,53 @@ export const FrameEditor: React.FC = () => {
                     style={inputStyle}
                   />
                 </label>
+                <div style={{ borderTop: '1px solid #1c2333', paddingTop: 8 }}>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: '#94a3b8', marginBottom: 6 }}>4-Plane Parallax & Depth</div>
+                  <label style={labelStyle}>
+                    Far Sky/Hills Layer
+                    <input
+                      placeholder="04_backgrounds/.../far.svg"
+                      value={scene.layers?.far || ''}
+                      onChange={(e) => updateScene((s) => ({ ...s, layers: { ...s.layers, far: e.target.value || undefined } }))}
+                      style={inputStyle}
+                    />
+                  </label>
+                  <label style={{ ...labelStyle, marginTop: 6 }}>
+                    Near Foreground Occlusion
+                    <input
+                      placeholder="04_backgrounds/.../near_foreground.svg"
+                      value={scene.layers?.nearForeground || ''}
+                      onChange={(e) => updateScene((s) => ({ ...s, layers: { ...s.layers, nearForeground: e.target.value || undefined } }))}
+                      style={inputStyle}
+                    />
+                  </label>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 6 }}>
+                    <label style={labelStyle}>
+                      BG DOF Blur ({scene.layers?.blurAmount ?? 0}px)
+                      <input
+                        type="range"
+                        min={0}
+                        max={12}
+                        step={1}
+                        value={scene.layers?.blurAmount ?? 0}
+                        onChange={(e) => updateScene((s) => ({ ...s, layers: { ...s.layers, blurAmount: Number(e.target.value) } }))}
+                        style={{ width: '100%' }}
+                      />
+                    </label>
+                    <label style={labelStyle}>
+                      Vignette ({(scene.layers?.vignette ?? 0).toFixed(2)})
+                      <input
+                        type="range"
+                        min={0}
+                        max={0.9}
+                        step={0.05}
+                        value={scene.layers?.vignette ?? 0}
+                        onChange={(e) => updateScene((s) => ({ ...s, layers: { ...s.layers, vignette: Number(e.target.value) } }))}
+                        style={{ width: '100%' }}
+                      />
+                    </label>
+                  </div>
+                </div>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
                   <label style={labelStyle}>
                     Zoom Start
@@ -578,39 +778,6 @@ export const FrameEditor: React.FC = () => {
                       </option>
                     ))}
                   </select>
-                </label>
-                <label style={labelStyle}>
-                  Ambient Effect
-                  <select
-                    value={scene.ambient || 'none'}
-                    onChange={(e) => updateScene((s) => ({ ...s, ambient: e.target.value as AmbientEffect }))}
-                    style={inputStyle}
-                  >
-                    <option value="none">None</option>
-                    <option value="fireflies">Fireflies</option>
-                    <option value="stars">Stars</option>
-                    <option value="rain">Rain</option>
-                    <option value="snow">Snow</option>
-                    <option value="sparkles">Sparkles</option>
-                  </select>
-                </label>
-                <label style={labelStyle}>
-                  Background Image / SVG Path
-                  <input
-                    placeholder="assets/bg_scene1.svg or .png"
-                    value={scene.backgroundImage || scene.backdropSvg || ''}
-                    onChange={(e) => updateScene((s) => ({ ...s, backgroundImage: e.target.value || undefined, backdropSvg: undefined }))}
-                    style={inputStyle}
-                  />
-                </label>
-                <label style={labelStyle}>
-                  External Video Clip Path (MP4)
-                  <input
-                    placeholder="assets/clip1.mp4"
-                    value={scene.videoClip || ''}
-                    onChange={(e) => updateScene((s) => ({ ...s, videoClip: e.target.value || undefined }))}
-                    style={inputStyle}
-                  />
                 </label>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
                   <label style={labelStyle}>
@@ -682,6 +849,23 @@ export const FrameEditor: React.FC = () => {
                     />
                   </label>
                   <label style={labelStyle}>
+                    From Y ({(placement.fromY ?? placement.y ?? 0.6).toFixed(2)})
+                    <input
+                      type="range"
+                      min={0.25}
+                      max={0.90}
+                      step={0.01}
+                      value={placement.fromY ?? placement.y ?? 0.6}
+                      onChange={(e) =>
+                        updateScene((s) => ({
+                          ...s,
+                          placements: { ...s.placements, [activeChar]: { ...placement, fromY: Number(e.target.value) } },
+                        }))
+                      }
+                      style={{ width: '100%' }}
+                    />
+                  </label>
+                  <label style={labelStyle}>
                     Facing Direction
                     <select
                       value={placement.facing ?? 'right'}
@@ -716,9 +900,92 @@ export const FrameEditor: React.FC = () => {
                       <option value="sad">Sad</option>
                       <option value="angry">Angry</option>
                       <option value="thinking">Thinking</option>
+                      <option value="scared">Scared</option>
+                      <option value="shocked">Shocked</option>
+                    </select>
+                  </label>
+                  <label style={labelStyle}>
+                    Pose State
+                    <select
+                      value={placement.poseState ?? 'stand'}
+                      onChange={(e) =>
+                        updateScene((s) => ({
+                          ...s,
+                          placements: { ...s.placements, [activeChar]: { ...placement, poseState: e.target.value as PoseState } },
+                        }))
+                      }
+                      style={inputStyle}
+                    >
+                      <option value="stand">Standing</option>
+                      <option value="walk">Walking</option>
+                      <option value="sit">Sitting</option>
+                      <option value="lie">Lying</option>
+                      <option value="peek">Peeking</option>
+                      <option value="submerged_water">In Water</option>
                     </select>
                   </label>
                 </div>
+
+                {rigBones.length > 0 && (
+                  <div style={{ borderTop: '1px solid #1c2333', paddingTop: 10 }}>
+                    <div style={{ fontSize: 12, fontWeight: 600, color: '#60a5fa', marginBottom: 6 }}>
+                      Bone & Joint Rig Editor ({rigBones.length} bones)
+                    </div>
+                    <label style={labelStyle}>
+                      Selected Bone
+                      <select value={activeBoneId} onChange={(e) => setSelectedBone(e.target.value)} style={inputStyle}>
+                        {rigBones.map((b) => (
+                          <option key={b.id} value={b.id}>
+                            {b.id} ({b.parentBone ? `parent: ${b.parentBone}` : 'root'})
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label style={{ ...labelStyle, marginTop: 6 }}>
+                      Bone Rotation ({(placement.boneRotations?.[activeBoneId] ?? 0).toFixed(0)}°)
+                      <input
+                        type="range"
+                        min={activeBoneObj?.minAngle ?? -160}
+                        max={activeBoneObj?.maxAngle ?? 160}
+                        step={1}
+                        value={placement.boneRotations?.[activeBoneId] ?? 0}
+                        onChange={(e) =>
+                          updateScene((s) => ({
+                            ...s,
+                            placements: {
+                              ...s.placements,
+                              [activeChar]: {
+                                ...placement,
+                                boneRotations: { ...(placement.boneRotations || {}), [activeBoneId]: Number(e.target.value) },
+                              },
+                            },
+                          }))
+                        }
+                        style={{ width: '100%' }}
+                      />
+                    </label>
+                    <button
+                      onClick={() =>
+                        updateScene((s) => ({
+                          ...s,
+                          keyframes: [
+                            ...(s.keyframes || []),
+                            {
+                              time: currentTime,
+                              who: activeChar,
+                              pose: placement.pose,
+                              poseState: placement.poseState,
+                              boneRotations: { ...(placement.boneRotations || {}) },
+                            },
+                          ],
+                        }))
+                      }
+                      style={{ ...btnSecondary, width: '100%', marginTop: 6, fontSize: 11 }}
+                    >
+                      Save Pose Keyframe @ {formatTimecode(currentTime)}
+                    </button>
+                  </div>
+                )}
 
                 <div style={{ borderTop: '1px solid #1c2333', paddingTop: 10 }}>
                   <div style={{ fontSize: 12, fontWeight: 600, color: '#fbbf24', marginBottom: 6 }}>
@@ -790,6 +1057,26 @@ export const FrameEditor: React.FC = () => {
                     />
                   </div>
                 ))}
+              </>
+            )}
+
+            {activeTab === 'story' && (
+              <>
+                <div style={{ fontSize: 12, fontWeight: 700, color: '#fbbf24' }}>Autonomous Story-to-Animation</div>
+                <textarea
+                  rows={8}
+                  placeholder="Paste Hindi, Hinglish, or English story here (e.g. Ramesh: Raat ko peepal ke paas koi hai!)..."
+                  value={storyDraft}
+                  onChange={(e) => setStoryDraft(e.target.value)}
+                  style={{ ...inputStyle, resize: 'vertical' }}
+                />
+                <button
+                  onClick={generateFullAnimation}
+                  disabled={isGenerating || !storyDraft.trim()}
+                  style={{ ...btnPrimary, width: '100%', padding: '10px 12px', fontSize: 13 }}
+                >
+                  {isGenerating ? 'GENERATING ANIMATION...' : 'GENERATE FULL ANIMATION'}
+                </button>
               </>
             )}
           </div>

@@ -1,0 +1,24 @@
+{
+  "id": "meera",
+  "name": "Meera",
+  "gender": "female",
+  "ageGroup": "adult",
+  "role": "farmer_villager",
+  "stylePreset": "vector-suspense",
+  "jointStyle": "seamless",
+  "voice": "kokoro:hf_alpha",
+  "pitch": 0.0,
+  "speed": 1.0,
+  "seed": 393967421,
+  "palette": {
+    "skin": "#F2C4A2",
+    "skinShadow": "#D39D77",
+    "cloth": "#7E22CE",
+    "clothSecondary": "#581C87",
+    "hair": "#17141D",
+    "outline": "#1A1221",
+    "accent": "#FBBF24",
+    "iris": "#2D1E16",
+    "lip": "#9F1239"
+  }
+}

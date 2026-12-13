@@ -1,0 +1,198 @@
+{
+  "pelvis": {
+    "pivotX": 55,
+    "pivotY": 33,
+    "width": 110,
+    "height": 66
+  },
+  "lower_torso": {
+    "pivotX": 55,
+    "pivotY": 62,
+    "width": 110,
+    "height": 75
+  },
+  "upper_torso": {
+    "pivotX": 65,
+    "pivotY": 118,
+    "width": 130,
+    "height": 135
+  },
+  "neck": {
+    "pivotX": 24,
+    "pivotY": 42,
+    "width": 48,
+    "height": 52
+  },
+  "head": {
+    "pivotX": 60,
+    "pivotY": 108,
+    "width": 120,
+    "height": 130
+  },
+  "hair_back": {
+    "pivotX": 65,
+    "pivotY": 54,
+    "width": 130,
+    "height": 160
+  },
+  "ear_left": {
+    "pivotX": 12,
+    "pivotY": 17,
+    "width": 24,
+    "height": 34
+  },
+  "ear_right": {
+    "pivotX": 12,
+    "pivotY": 17,
+    "width": 24,
+    "height": 34
+  },
+  "hair_front": {
+    "pivotX": 60,
+    "pivotY": 42,
+    "width": 120,
+    "height": 80
+  },
+  "eyebrow_left": {
+    "pivotX": 17,
+    "pivotY": 8,
+    "width": 34,
+    "height": 16
+  },
+  "eyebrow_right": {
+    "pivotX": 17,
+    "pivotY": 8,
+    "width": 34,
+    "height": 16
+  },
+  "eye_left": {
+    "pivotX": 14,
+    "pivotY": 10,
+    "width": 28,
+    "height": 20
+  },
+  "eye_right": {
+    "pivotX": 14,
+    "pivotY": 10,
+    "width": 28,
+    "height": 20
+  },
+  "pupil_left": {
+    "pivotX": 8,
+    "pivotY": 8,
+    "width": 16,
+    "height": 16
+  },
+  "pupil_right": {
+    "pivotX": 8,
+    "pivotY": 8,
+    "width": 16,
+    "height": 16
+  },
+  "eyelid_left": {
+    "pivotX": 14,
+    "pivotY": 9,
+    "width": 28,
+    "height": 18
+  },
+  "eyelid_right": {
+    "pivotX": 14,
+    "pivotY": 9,
+    "width": 28,
+    "height": 18
+  },
+  "nose": {
+    "pivotX": 10,
+    "pivotY": 13,
+    "width": 20,
+    "height": 26
+  },
+  "jaw": {
+    "pivotX": 32,
+    "pivotY": 6,
+    "width": 64,
+    "height": 34
+  },
+  "mouth": {
+    "pivotX": 18,
+    "pivotY": 13,
+    "width": 36,
+    "height": 26
+  },
+  "upper_arm_left": {
+    "pivotX": 24,
+    "pivotY": 20,
+    "width": 48,
+    "height": 105
+  },
+  "forearm_left": {
+    "pivotX": 22,
+    "pivotY": 18,
+    "width": 44,
+    "height": 96
+  },
+  "hand_left": {
+    "pivotX": 18,
+    "pivotY": 10,
+    "width": 36,
+    "height": 40
+  },
+  "upper_arm_right": {
+    "pivotX": 24,
+    "pivotY": 20,
+    "width": 48,
+    "height": 105
+  },
+  "forearm_right": {
+    "pivotX": 22,
+    "pivotY": 18,
+    "width": 44,
+    "height": 96
+  },
+  "hand_right": {
+    "pivotX": 18,
+    "pivotY": 10,
+    "width": 36,
+    "height": 40
+  },
+  "thigh_left": {
+    "pivotX": 27,
+    "pivotY": 22,
+    "width": 54,
+    "height": 122
+  },
+  "lower_leg_left": {
+    "pivotX": 24,
+    "pivotY": 18,
+    "width": 48,
+    "height": 116
+  },
+  "foot_left": {
+    "pivotX": 16,
+    "pivotY": 16,
+    "width": 58,
+    "height": 34
+  },
+  "thigh_right": {
+    "pivotX": 27,
+    "pivotY": 22,
+    "width": 54,
+    "height": 122
+  },
+  "lower_leg_right": {
+    "pivotX": 24,
+    "pivotY": 18,
+    "width": 48,
+    "height": 116
+  },
+  "foot_right": {
+    "pivotX": 16,
+    "pivotY": 16,
+    "width": 58,
+    "height": 34
+  },
+  "saree_pallu": {
+    "pivotX": 60,
+    "pivotY": 20
+  }
+}

@@ -3,13 +3,12 @@ import argparse
 import hashlib
 import json
 import os
-import shutil
 import subprocess
 import tempfile
 import wave
 from pathlib import Path
 
-import numpy as np
+from hardware import find_ffmpeg_executable, storycutout_home
 
 RATE = 24000
 SPEECH_PS1 = ["powershell.exe", "-NoProfile", "-File", str(Path(__file__).with_name("speech.ps1"))]
@@ -26,20 +25,22 @@ KOKORO_VOICES = {
 }
 
 _KOKORO_ENGINE = None
+_KOKORO_PROVIDER = None
 
 
-def storycutout_home() -> Path:
-    env = os.environ.get("STORYCUTOUT_HOME")
-    if env:
-        return Path(env)
-    return Path.home() / ".storycutout"
+def _is_windows() -> bool:
+    return os.name == "nt"
+
+
+def _require_numpy():
+    import numpy as np
+    return np
 
 
 def _find_kokoro_models() -> tuple[Path, Path]:
     candidates = [
         storycutout_home() / "models",
         Path(__file__).resolve().parents[1] / "models",
-        Path(__file__).resolve().parents[2] / "next-gen-studio-test" / "voice",
     ]
     for folder in candidates:
         onnx = folder / "kokoro-v1.0.onnx"
@@ -47,16 +48,35 @@ def _find_kokoro_models() -> tuple[Path, Path]:
         if onnx.is_file() and voices.is_file():
             return onnx, voices
     raise FileNotFoundError(
-        "Kokoro model files (kokoro-v1.0.onnx, voices-v1.0.bin) not found. Run install.ps1 first."
+        "Kokoro model files (kokoro-v1.0.onnx, voices-v1.0.bin) not found. Run install.ps1 / install first."
     )
 
 
-def _get_kokoro():
-    global _KOKORO_ENGINE
-    if _KOKORO_ENGINE is None:
-        from kokoro_onnx import Kokoro
-        onnx, voices = _find_kokoro_models()
-        _KOKORO_ENGINE = Kokoro(str(onnx), str(voices))
+def _get_kokoro(provider: str = "CPUExecutionProvider"):
+    global _KOKORO_ENGINE, _KOKORO_PROVIDER
+    if _KOKORO_ENGINE is not None and _KOKORO_PROVIDER == provider:
+        return _KOKORO_ENGINE
+
+    from kokoro_onnx import Kokoro
+    onnx, voices = _find_kokoro_models()
+
+    if provider == "CUDAExecutionProvider":
+        try:
+            import onnxruntime as ort
+            if "CUDAExecutionProvider" in ort.get_available_providers():
+                sess = ort.InferenceSession(
+                    str(onnx),
+                    providers=["CUDAExecutionProvider", "CPUExecutionProvider"],
+                )
+                engine = Kokoro.from_session(sess, str(voices)) if hasattr(Kokoro, "from_session") else Kokoro(str(onnx), str(voices))
+                _KOKORO_ENGINE = engine
+                _KOKORO_PROVIDER = provider
+                return _KOKORO_ENGINE
+        except Exception:
+            pass
+
+    _KOKORO_ENGINE = Kokoro(str(onnx), str(voices))
+    _KOKORO_PROVIDER = "CPUExecutionProvider"
     return _KOKORO_ENGINE
 
 
@@ -70,30 +90,13 @@ def _lang_for_kokoro(voice_name: str, explicit_lang: str | None = None) -> str:
     return "en-us"
 
 
-def _find_ffmpeg() -> str:
-    sys_ff = shutil.which("ffmpeg")
-    if sys_ff:
-        return sys_ff
-    for base in (storycutout_home() / "renderer", Path(__file__).resolve().parents[1] / "renderer"):
-        nm = base / "node_modules" / "@remotion"
-        if nm.is_dir():
-            exe = "ffmpeg.exe" if os.name == "nt" else "ffmpeg"
-            for comp in nm.glob("compositor-*"):
-                cand = comp / exe
-                if cand.is_file():
-                    return str(cand)
-    try:
-        import imageio_ffmpeg
-        return imageio_ffmpeg.get_ffmpeg_exe()
-    except ImportError as exc:
-        raise FileNotFoundError("FFmpeg not found for pitch shifting.") from exc
-
-
 def _apply_pitch_shift(wav_path: Path, semitones: float) -> None:
     """Shift pitch by semitones while preserving tempo via FFmpeg."""
     factor = 2.0 ** (max(-10.0, min(10.0, semitones)) / 12.0)
     tempo = 1.0 / factor
-    ff = _find_ffmpeg()
+    ff = find_ffmpeg_executable()
+    if not ff:
+        raise FileNotFoundError("FFmpeg not found for pitch shifting.")
     pitched = wav_path.with_name("pitched.wav")
     afilter = f"asetrate={RATE}*{factor:.6f},aresample={RATE},atempo={tempo:.6f}"
     subprocess.run(
@@ -110,8 +113,10 @@ def synthesize_line(
     speed: float = 1.0,
     lang: str | None = None,
     pitch: float = 0.0,
-) -> np.ndarray:
+    provider: str = "CPUExecutionProvider",
+):
     """Synthesize or load cached 24 kHz mono PCM16 samples for one dialogue line."""
+    np = _require_numpy()
     cache_dir.mkdir(parents=True, exist_ok=True)
     job = {"voice": voice, "text": text, "speed": float(speed), "lang": lang, "pitch": float(pitch)}
     if voice.startswith("hi:"):
@@ -130,7 +135,7 @@ def synthesize_line(
             if voice.startswith("kokoro:"):
                 k_voice = voice.split(":", 1)[1]
                 k_lang = _lang_for_kokoro(k_voice, lang)
-                kokoro = _get_kokoro()
+                kokoro = _get_kokoro(provider=provider)
                 samples, sr = kokoro.create(text, voice=k_voice, speed=float(speed), lang=k_lang)
                 if sr != RATE:
                     pos = np.arange(round(len(samples) * RATE / sr)) * sr / RATE
@@ -146,6 +151,11 @@ def synthesize_line(
                     wf.setparams((1, 2, RATE, 0, "NONE", "not compressed"))
                     wf.writeframes(pcm.tobytes())
             else:
+                if not _is_windows():
+                    raise RuntimeError(
+                        f"Voice '{voice}' requires Windows System.Speech and is unavailable on {os.name}. "
+                        "Use a cross-platform kokoro:* or hi:* voice instead."
+                    )
                 job_file = Path(tmp) / "job.json"
                 job_file.write_text(json.dumps({"voice": voice, "text": text, "wav": str(dest)}), encoding="utf-8")
                 subprocess.run([*SPEECH_PS1, str(job_file)], check=True)
@@ -159,8 +169,16 @@ def synthesize_line(
         return np.frombuffer(reader.readframes(reader.getnframes()), dtype="<i2")
 
 
-def build_scene_audio(scene: dict, characters: dict, cache_dir: Path, out_wav: Path, fps: int = 30) -> dict:
-    """Synthesize all lines in a scene, write combined WAV, and return timing + lip-sync envelope."""
+def build_scene_audio(
+    scene: dict,
+    characters: dict,
+    cache_dir: Path,
+    out_wav: Path,
+    fps: int = 30,
+    provider: str = "CPUExecutionProvider",
+) -> dict:
+    """Synthesize all lines in a scene, write combined WAV, and return frame-aligned timing + lip-sync envelope."""
+    np = _require_numpy()
     lines_in = scene.get("lines")
     if not lines_in:
         lines_in = [{"who": scene["speaker"], "text": scene["text"], "at": 0.35}]
@@ -172,16 +190,29 @@ def build_scene_audio(scene: dict, characters: dict, cache_dir: Path, out_wav: P
     pcm_chunks = []
 
     for idx, line in enumerate(lines_in):
-        char = characters[line["who"]]
+        who = line["who"]
+        char = characters[who]
         voice = line.get("voice") or char["voice"]
         speed = float(line.get("speed", char.get("speed", 1.0)))
         pitch = float(line.get("pitch", char.get("pitch", 0.0)))
-        samples = synthesize_line(cache_dir, voice, line["text"], speed=speed, lang=line.get("lang"), pitch=pitch)
+        lang = line.get("lang") or char.get("lang")
+        samples = synthesize_line(
+            cache_dir,
+            voice,
+            line["text"],
+            speed=speed,
+            lang=lang,
+            pitch=pitch,
+            provider=provider,
+        )
 
-        # Trim leading/trailing silence slightly for crisp pacing
+        # Trim leading/trailing silence slightly for crisp pacing (preserve tiny breath margin)
         active = np.flatnonzero(np.abs(samples.astype(np.int32)) > 120)
         if len(active):
-            samples = samples[int(active[0]) : int(active[-1]) + 1]
+            pad_samples = round(0.02 * RATE)
+            s_idx = max(0, int(active[0]) - pad_samples)
+            e_idx = min(len(samples), int(active[-1]) + 1 + pad_samples)
+            samples = samples[s_idx:e_idx]
 
         start_sec = float(line["at"]) if "at" in line else (lead_pad if idx == 0 else cursor + gap_pad)
         if start_sec > cursor:
@@ -189,25 +220,34 @@ def build_scene_audio(scene: dict, characters: dict, cache_dir: Path, out_wav: P
             cursor = start_sec
 
         dur = len(samples) / RATE
-        placed.append(
-            {
-                "who": line["who"],
-                "displayName": char.get("name", line["who"].title()),
-                "voice": voice,
-                "text": line["text"],
-                "start": round(cursor, 3),
-                "end": round(cursor + dur, 3),
-            }
-        )
+        seg_id = line.get("id") or f"{scene.get('id', 'scene')}-seg-{idx + 1}"
+        placed_seg = {
+            "id": seg_id,
+            "who": who,
+            "displayName": char.get("name", who.title()),
+            "voice": voice,
+            "speed": speed,
+            "pitch": pitch,
+            "text": line["text"],
+            "start": round(cursor, 3),
+            "end": round(cursor + dur, 3),
+        }
+        if lang:
+            placed_seg["lang"] = lang
+        placed.append(placed_seg)
         pcm_chunks.append(samples)
         cursor += dur
 
     tail_pad = 0.45
     min_duration = cursor + tail_pad
     requested_sec = scene.get("seconds")
-    total_sec = max(float(requested_sec), min_duration) if isinstance(requested_sec, (int, float)) else min_duration
+    raw_total_sec = max(float(requested_sec), min_duration) if isinstance(requested_sec, (int, float)) else min_duration
 
+    # Snap duration to exact Remotion frame boundary to avoid cumulative A/V drift across scenes
+    frame_count = max(1, round(raw_total_sec * fps))
+    total_sec = frame_count / fps
     target_samples = round(total_sec * RATE)
+
     full_pcm = np.concatenate(pcm_chunks) if pcm_chunks else np.zeros(target_samples, dtype="<i2")
     if len(full_pcm) < target_samples:
         full_pcm = np.pad(full_pcm, (0, target_samples - len(full_pcm)))
@@ -219,17 +259,17 @@ def build_scene_audio(scene: dict, characters: dict, cache_dir: Path, out_wav: P
         wf.setparams((1, 2, RATE, 0, "NONE", "not compressed"))
         wf.writeframes(full_pcm.tobytes())
 
-    # 30fps normalized RMS envelope for smooth Remotion lip-sync
     hop = RATE // fps
     floats = full_pcm.astype(np.float32) / 32768.0
     envelope = []
-    for i in range(0, len(floats), hop):
-        chunk = floats[i : i + hop]
+    for f_idx in range(frame_count):
+        start_s = f_idx * hop
+        chunk = floats[start_s : start_s + hop]
         rms = float(np.sqrt(np.mean(chunk**2))) if len(chunk) else 0.0
         envelope.append(round(min(1.0, rms * 6.0), 3))
 
     return {
-        "duration": round(len(full_pcm) / RATE, 3),
+        "duration": round(total_sec, 3),
         "fps": fps,
         "segments": placed,
         "envelope": envelope,
@@ -237,7 +277,7 @@ def build_scene_audio(scene: dict, characters: dict, cache_dir: Path, out_wav: P
 
 
 def list_all_voices():
-    print("=== Kokoro-82M Neural Voices (Offline CPU · Recommended) ===")
+    print("=== Kokoro-82M Neural Voices (Offline CPU/CUDA · Recommended) ===")
     for vid, (label, lang) in KOKORO_VOICES.items():
         print(f"  {vid:<20} | {lang:<5} | {label}")
     print("\n=== eSpeak NG Hindi Presets (Offline · Ultra-Lightweight) ===")
@@ -245,7 +285,7 @@ def list_all_voices():
     for vid, (label, group, *_) in PRESETS.items():
         print(f"  {vid:<20} | {group} | {label}")
     print("\n=== Windows System.Speech Voices ===")
-    if os.name == "nt":
+    if _is_windows():
         subprocess.run(SPEECH_PS1, check=False)
     else:
         print("  (Windows SAPI only available on Windows; use kokoro:* or hi:* on macOS/Linux)")
@@ -260,13 +300,14 @@ if __name__ == "__main__":
     t.add_argument("--text", required=True)
     t.add_argument("--out", type=Path, required=True)
     t.add_argument("--speed", type=float, default=1.0)
+    t.add_argument("--pitch", type=float, default=0.0)
     args = p.parse_args()
     if args.cmd == "voices":
         import sys
         sys.stdout.reconfigure(encoding="utf-8")
         list_all_voices()
     elif args.cmd == "say":
-        pcm = synthesize_line(args.out.parent / ".cache", args.voice, args.text, speed=args.speed)
+        pcm = synthesize_line(args.out.parent / ".cache", args.voice, args.text, speed=args.speed, pitch=args.pitch)
         with wave.open(str(args.out), "wb") as wf:
             wf.setparams((1, 2, RATE, 0, "NONE", "not compressed"))
             wf.writeframes(pcm.tobytes())

@@ -22,8 +22,8 @@ Use this command when the user wants to generate scene visuals or video clips vi
 4. **Merge, Edit & Export:**
    - Run `/storycutout-edit` (`http://127.0.0.1:4321`) to split, trim, reorder, or merge chunks, then `/storycutout-export` to render the final MP4 + SRT.
 
-## Running StoryCutout's Own MCP Server
-To expose StoryCutout tools (`detect_hardware`, `list_voices`, `generate_voice`, `render_final_movie`) over MCP stdio:
+## Running StoryCutout's Own MCP Server (34 Production Tools)
+To expose all 34 StoryCutout tools (`detect_hardware`, `list_voices`, `create_animation_project`, `analyze_story`, `generate_screenplay`, `import_fla_reference`, `generate_character`, `separate_character_body_parts`, `create_character_rig`, `validate_character_rig`, `generate_backgrounds`, `generate_lipsync`, `animate_scene`, `generate_sound_design`, `render_full_movie`, `resume_production`, `approve_asset`, `search_production_knowledge`, etc.) over MCP stdio:
 ```powershell
 # Windows
 & "$env:USERPROFILE\.storycutout\venv\Scripts\python.exe" "$env:USERPROFILE\.storycutout\scripts\mcp_server.py"

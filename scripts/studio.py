@@ -1,4 +1,4 @@
-"""StoryCutout studio CLI: audio-first chunked Remotion renderer, SRT generator, and editor launcher."""
+"""StoryCutout studio CLI: hardware-aware audio-first chunked Remotion renderer, SRT generator, and editor launcher."""
 import argparse
 import hashlib
 import json
@@ -10,14 +10,16 @@ import tempfile
 import wave
 from pathlib import Path
 
-import numpy as np
+from config import resolve_execution_plan
+from hardware import find_ffmpeg_executable, format_summary, probe_system, storycutout_home, write_system_profile
+from tts import RATE, build_scene_audio, list_all_voices
 
-from tts import RATE, build_scene_audio, list_all_voices, storycutout_home
+RENDERER_VERSION = "2.1.0"
 
 DIMENSIONS = {
-    "9:16": {"preview": (540, 960), "hd": (1080, 1920), "4k": (2160, 3840)},
-    "16:9": {"preview": (640, 360), "hd": (1920, 1080), "4k": (3840, 2160)},
-    "1:1": {"preview": (540, 540), "hd": (1080, 1080), "4k": (2160, 2160)},
+    "9:16": {"preview": (540, 960), "hd": (1080, 1920), "4k": (2160, 3840), "8k": (4320, 7680)},
+    "16:9": {"preview": (640, 360), "hd": (1920, 1080), "4k": (3840, 2160), "8k": (7680, 4320)},
+    "1:1": {"preview": (540, 540), "hd": (1080, 1080), "4k": (2160, 2160), "8k": (4320, 4320)},
 }
 
 
@@ -29,37 +31,136 @@ def find_renderer() -> Path:
     for path in candidates:
         if (path / "node_modules" / "@remotion" / "cli").is_dir():
             return path
-    # Fallback to repo renderer even before global install
     repo_renderer = Path(__file__).resolve().parents[1] / "renderer"
     if repo_renderer.is_dir():
         return repo_renderer
-    raise FileNotFoundError("StoryCutout renderer not found. Run install.ps1 first.")
+    raise FileNotFoundError("StoryCutout renderer not found. Run install.ps1 / install first.")
 
 
 def find_ffmpeg(renderer: Path) -> str:
-    sys_ff = shutil.which("ffmpeg")
-    if sys_ff:
-        return sys_ff
-    nm = renderer / "node_modules" / "@remotion"
-    if nm.is_dir():
-        exe_name = "ffmpeg.exe" if os.name == "nt" else "ffmpeg"
-        for comp in nm.glob("compositor-*"):
-            cand = comp / exe_name
-            if cand.is_file():
-                return str(cand)
-    try:
-        import imageio_ffmpeg
-        return imageio_ffmpeg.get_ffmpeg_exe()
-    except ImportError as exc:
-        raise FileNotFoundError("FFmpeg not found on PATH or in renderer.") from exc
+    ff = find_ffmpeg_executable(renderer)
+    if not ff:
+        raise FileNotFoundError("FFmpeg not found on PATH or in renderer.")
+    return ff
 
 
 def srt_stamp(seconds: float) -> str:
-    ms = round(seconds * 1000)
+    ms = max(0, round(seconds * 1000))
     return f"{ms // 3600000:02}:{ms // 60000 % 60:02}:{ms // 1000 % 60:02},{ms % 1000:03}"
 
 
-def resolve_project(project_path: Path, out: Path, aspect: str | None = None, quality: str | None = None) -> dict:
+def _atomic_write_json(path: Path, data: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(mode="w", dir=path.parent, delete=False, encoding="utf-8") as fh:
+        json.dump(data, fh, ensure_ascii=False, indent=2)
+        tmp_name = fh.name
+    Path(tmp_name).replace(path)
+
+
+def _file_sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as fh:
+        while chunk := fh.read(65536):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def stage_asset_file(rel_or_abs: str | None, project_root: Path, out: Path) -> str | None:
+    """Copy a local asset safely into out/assets without basename collisions or self-copy errors."""
+    if not rel_or_abs:
+        return None
+    s = rel_or_abs.strip()
+    if s.startswith("<svg") or s.startswith("http") or s.startswith("data:"):
+        return rel_or_abs
+
+    assets_out = out / "assets"
+    assets_out.mkdir(parents=True, exist_ok=True)
+
+    cand = Path(s)
+    src_file = cand.resolve() if cand.is_absolute() else (project_root / cand).resolve()
+    if not src_file.is_file():
+        alt = (out / cand).resolve()
+        if alt.is_file():
+            src_file = alt
+        else:
+            return rel_or_abs
+
+    # Already staged inside out/assets -> normalize relative path directly
+    try:
+        rel_staged = src_file.relative_to(assets_out.resolve())
+        return f"assets/{rel_staged.as_posix()}"
+    except ValueError:
+        pass
+
+    # Preserve relative subpath under project_root (stripping redundant leading 'assets/')
+    try:
+        rel_proj = src_file.relative_to(project_root.resolve())
+        parts = rel_proj.parts
+        if parts and parts[0].lower() == "assets" and len(parts) > 1:
+            rel_dst = Path(*parts[1:])
+        else:
+            rel_dst = rel_proj
+    except ValueError:
+        path_tag = hashlib.sha256(str(src_file).encode("utf-8")).hexdigest()[:8]
+        rel_dst = Path("_ext") / f"{path_tag}_{src_file.name}"
+
+    dst_file = (assets_out / rel_dst).resolve()
+    dst_file.parent.mkdir(parents=True, exist_ok=True)
+    if src_file != dst_file:
+        shutil.copy2(src_file, dst_file)
+    return f"assets/{rel_dst.as_posix()}"
+
+
+def compute_chunk_key(payload: dict, out: Path) -> str:
+    """Hash normalized render payload + actual file contents of referenced assets."""
+    normalized = json.loads(json.dumps(payload))
+    asset_hashes: dict[str, str] = {}
+
+    def _record_asset(val: str | None) -> str | None:
+        if not val or not isinstance(val, str):
+            return val
+        if val.startswith("<svg") or val.startswith("http") or val.startswith("data:"):
+            return val
+        clean = val
+        if clean.startswith("_job_"):
+            _, _, rest = clean.partition("/")
+            clean = rest or clean
+        disk_path = (out / clean).resolve()
+        if disk_path.is_file():
+            asset_hashes[clean] = _file_sha256(disk_path)
+        return clean
+
+    for char in normalized.get("characters", {}).values():
+        if char.get("sprite"):
+            char["sprite"] = _record_asset(char["sprite"])
+    for char in normalized.get("project", {}).get("characters", {}).values():
+        if char.get("sprite"):
+            char["sprite"] = _record_asset(char["sprite"])
+
+    scene = normalized.get("scene", {})
+    for key in ("backdropSvg", "backgroundImage", "videoClip"):
+        if scene.get(key):
+            scene[key] = _record_asset(scene[key])
+    layers = scene.get("layers") or {}
+    for lkey in ("far", "mid", "nearForeground", "lighting"):
+        if layers.get(lkey):
+            layers[lkey] = _record_asset(layers[lkey])
+
+    envelope = {
+        "renderer_version": RENDERER_VERSION,
+        "payload": normalized,
+        "asset_hashes": asset_hashes,
+    }
+    return hashlib.sha256(json.dumps(envelope, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()[:20]
+
+
+def resolve_project(
+    project_path: Path,
+    out: Path,
+    aspect: str | None = None,
+    quality: str | None = None,
+    tts_provider: str = "CPUExecutionProvider",
+) -> dict:
     """Synthesize audio for all scenes and produce a fully timed project dict."""
     data = json.loads(project_path.read_text(encoding="utf-8-sig"))
     root = project_path.parent
@@ -73,52 +174,70 @@ def resolve_project(project_path: Path, out: Path, aspect: str | None = None, qu
     resolved_quality = quality or data.get("quality", "hd")
     fps = int(data.get("fps", 30))
 
-    def _stage_file(rel_or_abs: str | None) -> str | None:
-        if not rel_or_abs:
-            return None
-        s = rel_or_abs.strip()
-        if s.startswith("<svg") or s.startswith("http") or s.startswith("data:"):
-            return rel_or_abs
-        src_file = (root / s).resolve()
-        if src_file.is_file():
-            dst_file = assets_out / src_file.name
-            shutil.copy2(src_file, dst_file)
-            return f"assets/{src_file.name}"
-        return rel_or_abs
-
-    # Copy any local sprite files into out/assets so the editor & renderer can serve them cleanly
-    assets_out = out / "assets"
-    assets_out.mkdir(exist_ok=True)
     characters = json.loads(json.dumps(data["characters"]))
-    for cid, char in characters.items():
+    for char in characters.values():
         if char.get("sprite"):
-            char["sprite"] = _stage_file(char["sprite"])
+            char["sprite"] = stage_asset_file(char["sprite"], root, out)
+        if char.get("rigData") and isinstance(char["rigData"], dict):
+            for bone in char["rigData"].get("bones", []):
+                for ak in ("assetPng", "assetSvg"):
+                    if bone.get(ak):
+                        bone[ak] = stage_asset_file(bone[ak], root, out)
+            for vk, vv in (char["rigData"].get("visemes") or {}).items():
+                if vv:
+                    char["rigData"]["visemes"][vk] = stage_asset_file(vv, root, out)
 
     resolved_scenes = []
+    used_ids: set[str] = set()
     for idx, scene in enumerate(data["scenes"]):
-        sid = scene.get("id") or f"scene-{idx + 1}"
+        base_sid = str(scene.get("id") or f"scene-{idx + 1}")
+        sid = base_sid
+        suffix = 2
+        while sid in used_ids:
+            sid = f"{base_sid}-{suffix}"
+            suffix += 1
+        used_ids.add(sid)
+
         wav_rel = f"audio/{sid}.wav"
         wav_path = out / wav_rel
-        audio_info = build_scene_audio(scene, characters, cache, wav_path, fps=fps)
+        audio_info = build_scene_audio(scene, characters, cache, wav_path, fps=fps, provider=tts_provider)
+
+        cast = scene.get("cast")
+        if not cast and scene.get("puppet"):
+            cast = [c for c in dict.fromkeys([scene["puppet"], scene.get("speaker")]) if c in characters]
+
+        layers_in = scene.get("layers") or {}
+        staged_layers = {
+            lk: stage_asset_file(layers_in.get(lk), root, out) if isinstance(layers_in.get(lk), str) else layers_in.get(lk)
+            for lk in layers_in
+        }
 
         resolved_scene = {
             "id": sid,
             "title": scene.get("title", f"Scene {idx + 1}"),
             "sky": scene.get("sky", "#352C5A"),
-            "backdropSvg": _stage_file(scene.get("backdropSvg")),
-            "backgroundImage": _stage_file(scene.get("backgroundImage")),
-            "videoClip": _stage_file(scene.get("videoClip")),
+            "backdropSvg": stage_asset_file(scene.get("backdropSvg"), root, out),
+            "backgroundImage": stage_asset_file(scene.get("backgroundImage"), root, out),
+            "videoClip": stage_asset_file(scene.get("videoClip"), root, out),
+            "layers": staged_layers,
+            "shots": scene.get("shots", []),
+            "vfx": scene.get("vfx", []),
+            "keyframes": scene.get("keyframes", []),
+            "subtitleStyle": scene.get("subtitleStyle"),
             "ambient": scene.get("ambient", "none"),
             "duration": audio_info["duration"],
             "fps": fps,
             "audioFile": wav_rel,
+            "audioStartOffset": float(scene.get("audioStartOffset", 0.0)),
             "camera": scene.get("camera", {"zoomStart": 1.0, "zoomEnd": 1.05, "panX": 0, "panY": 0}),
-            "cast": scene.get("cast"),
+            "cast": cast,
             "placements": scene.get("placements", {}),
             "segments": audio_info["segments"],
             "envelope": audio_info["envelope"],
             "mouthOverrides": scene.get("mouthOverrides", []),
         }
+        if isinstance(scene.get("seconds"), (int, float)):
+            resolved_scene["seconds"] = scene["seconds"]
         resolved_scenes.append(resolved_scene)
 
     resolved = {
@@ -129,23 +248,73 @@ def resolve_project(project_path: Path, out: Path, aspect: str | None = None, qu
         "characters": characters,
         "scenes": resolved_scenes,
     }
-    (out / "project.resolved.json").write_text(json.dumps(resolved, ensure_ascii=False, indent=2), encoding="utf-8")
+    _atomic_write_json(out / "project.resolved.json", resolved)
     return resolved
 
 
-def render_project(project_path: Path, out: Path, quality: str = "hd", aspect: str | None = None, concurrency: int = 2) -> dict:
+def _stage_edited_resolved(resolved: dict, project_root: Path, out: Path) -> dict:
+    """Ensure local assets referenced inside an edited project.resolved.json are staged in out/assets."""
+    for char in resolved.get("characters", {}).values():
+        if char.get("sprite"):
+            char["sprite"] = stage_asset_file(char["sprite"], project_root, out)
+    for scene in resolved.get("scenes", []):
+        for key in ("backdropSvg", "backgroundImage", "videoClip"):
+            if scene.get(key):
+                scene[key] = stage_asset_file(scene[key], project_root, out)
+    return resolved
+
+
+def render_project(
+    project_path: Path,
+    out: Path,
+    quality: str | None = None,
+    aspect: str | None = None,
+    concurrency: int | None = None,
+    cli_mode: str | None = None,
+    no_gpu: bool = False,
+    from_resolved: bool = False,
+) -> dict:
     renderer = find_renderer()
     ff = find_ffmpeg(renderer)
     out = out.resolve()
-    resolved = resolve_project(project_path.resolve(), out, aspect=aspect, quality=quality)
+    project_path = project_path.resolve()
 
-    aspect_key = resolved["aspect"]
-    width, height = DIMENSIONS[aspect_key][quality]
-    fps = int(resolved["fps"])
+    plan = resolve_execution_plan(
+        project_dir=project_path.parent,
+        cli_mode=cli_mode,
+        cli_concurrency=concurrency,
+        no_gpu=no_gpu,
+    )
+    eff_concurrency = int(plan["concurrency"])
+    tts_provider = str(plan["tts_provider"])
+
+    resolved_file = out / "project.resolved.json"
+    if from_resolved and resolved_file.is_file():
+        resolved = json.loads(resolved_file.read_text(encoding="utf-8-sig"))
+        if aspect:
+            resolved["aspect"] = aspect
+        if quality:
+            resolved["quality"] = quality
+        _stage_edited_resolved(resolved, project_path.parent, out)
+        _atomic_write_json(resolved_file, resolved)
+    else:
+        resolved = resolve_project(
+            project_path,
+            out,
+            aspect=aspect,
+            quality=quality,
+            tts_provider=tts_provider,
+        )
+
+    eff_quality = quality or resolved.get("quality", "hd")
+    aspect_key = resolved.get("aspect", "9:16")
+    width, height = DIMENSIONS[aspect_key][eff_quality]
+    fps = int(resolved.get("fps", 30))
     cache = out / "cache"
+    cache.mkdir(parents=True, exist_ok=True)
     npx_cmd = "npx.cmd" if os.name == "nt" else "npx"
 
-    # Stage sprites in renderer/public for Remotion CLI access
+    # Stage assets in renderer/public for Remotion CLI access
     job_tag = hashlib.sha256(str(out).encode()).hexdigest()[:10]
     public_stage = renderer / "public" / f"_job_{job_tag}"
     if public_stage.exists():
@@ -157,46 +326,72 @@ def render_project(project_path: Path, out: Path, quality: str = "hd", aspect: s
     for char in render_chars.values():
         if char.get("sprite") and char["sprite"].startswith("assets/"):
             char["sprite"] = f"_job_{job_tag}/{char['sprite']}"
+        if char.get("rigData") and isinstance(char["rigData"], dict):
+            for bone in char["rigData"].get("bones", []):
+                for ak in ("assetPng", "assetSvg"):
+                    val = bone.get(ak)
+                    if isinstance(val, str) and val.startswith("assets/"):
+                        bone[ak] = f"_job_{job_tag}/{val}"
+            for vk, vv in (char["rigData"].get("visemes") or {}).items():
+                if isinstance(vv, str) and vv.startswith("assets/"):
+                    char["rigData"]["visemes"][vk] = f"_job_{job_tag}/{vv}"
 
-    chunk_files = []
-    subs = []
+    chunk_files: list[Path] = []
+    chunk_durations: list[float] = []
+    subs: list[str] = []
     cue_idx = 1
     offset = 0.0
+    total_frames = 0
+    remotion_gl = str(plan["remotion_gl"])
 
     try:
         with tempfile.TemporaryDirectory(dir=out) as td:
             tmp = Path(td)
             for idx, scene in enumerate(resolved["scenes"]):
-                # Build SRT cues
-                for seg in scene["segments"]:
-                    subs.append(
-                        f"{cue_idx}\n{srt_stamp(offset + seg['start'])} --> {srt_stamp(offset + seg['end'])}\n{seg['text']}\n"
-                    )
-                    cue_idx += 1
-                offset += scene["duration"]
+                frame_count = max(1, round(float(scene["duration"]) * fps))
+                exact_dur = frame_count / fps
+                total_frames += frame_count
+                chunk_durations.append(exact_dur)
+
+                for seg in scene.get("segments", []):
+                    c_start = max(0.0, float(seg["start"]))
+                    c_end = min(exact_dur, float(seg["end"]))
+                    if c_end > c_start + 0.01:
+                        subs.append(
+                            f"{cue_idx}\n{srt_stamp(offset + c_start)} --> {srt_stamp(offset + c_end)}\n{seg['text']}\n"
+                        )
+                        cue_idx += 1
+                offset += exact_dur
 
                 scene_for_render = dict(scene)
-                scene_for_render.pop("audioFile", None)  # Mux continuous WAV at the end for gapless audio
+                scene_for_render["duration"] = round(exact_dur, 6)
+                scene_for_render.pop("audioFile", None)
                 for asset_key in ("backdropSvg", "backgroundImage", "videoClip"):
                     val = scene_for_render.get(asset_key)
                     if isinstance(val, str) and val.startswith("assets/"):
                         scene_for_render[asset_key] = f"_job_{job_tag}/{val}"
+                if isinstance(scene_for_render.get("layers"), dict):
+                    scene_for_render["layers"] = dict(scene_for_render["layers"])
+                    for lk in ("far", "mid", "nearForeground", "lighting"):
+                        lval = scene_for_render["layers"].get(lk)
+                        if isinstance(lval, str) and lval.startswith("assets/"):
+                            scene_for_render["layers"][lk] = f"_job_{job_tag}/{lval}"
 
                 payload = {
-                    "project": {"aspect": aspect_key, "quality": quality, "fps": fps, "characters": render_chars},
+                    "project": {"aspect": aspect_key, "quality": eff_quality, "fps": fps, "characters": render_chars},
                     "scene": scene_for_render,
                     "characters": render_chars,
                     "width": width,
                     "height": height,
                 }
-                chunk_key = hashlib.sha256(json.dumps(payload, sort_keys=True).encode("utf-8")).hexdigest()[:20]
+                chunk_key = compute_chunk_key(payload, out)
                 cached_mp4 = cache / f"chunk_{chunk_key}.mp4"
 
                 if not cached_mp4.exists():
                     props_file = tmp / f"props_{idx}.json"
                     props_file.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
                     part_mp4 = tmp / f"part_{idx}.mp4"
-                    cmd = [
+                    base_cmd = [
                         npx_cmd,
                         "remotion",
                         "render",
@@ -204,38 +399,54 @@ def render_project(project_path: Path, out: Path, quality: str = "hd", aspect: s
                         "StoryScene",
                         str(part_mp4),
                         f"--props={props_file}",
-                        f"--concurrency={concurrency}",
+                        f"--concurrency={eff_concurrency}",
                         "--muted",
                     ]
-                    print(f"[{idx + 1}/{len(resolved['scenes'])}] Rendering {scene['id']} ({width}x{height} @ {fps}fps)...", flush=True)
-                    subprocess.run(cmd, cwd=renderer, check=True)
+                    print(
+                        f"[{idx + 1}/{len(resolved['scenes'])}] Rendering {scene['id']} "
+                        f"({width}x{height} @ {fps}fps | mode={plan['active_mode']} | gl={remotion_gl})...",
+                        flush=True,
+                    )
+                    try:
+                        subprocess.run([*base_cmd, f"--gl={remotion_gl}"], cwd=renderer, check=True)
+                    except subprocess.CalledProcessError:
+                        if plan["gpu_active"] and plan["fallback"].get("procedural_animation", True):
+                            cpu_gl = "swangle" if os.name == "nt" else "swiftshader"
+                            print(f"GPU GL render failed on {scene['id']}; retrying with CPU fallback ({cpu_gl})...", flush=True)
+                            subprocess.run([*base_cmd, f"--gl={cpu_gl}"], cwd=renderer, check=True)
+                        else:
+                            raise
                     part_mp4.replace(cached_mp4)
                 else:
                     print(f"[{idx + 1}/{len(resolved['scenes'])}] Using cached {scene['id']}", flush=True)
 
                 chunk_files.append(cached_mp4)
 
-            # Build continuous WAV across all scenes (respecting trim/split audioStartOffset & duration)
+            # Build frame-exact continuous WAV across all scenes (16-bit mono PCM = 2 bytes/sample)
             full_wav = tmp / "full.wav"
             with wave.open(str(full_wav), "wb") as wf:
                 wf.setparams((1, 2, RATE, 0, "NONE", "not compressed"))
-                for scene in resolved["scenes"]:
-                    with wave.open(str(out / scene["audioFile"]), "rb") as rf:
-                        raw = np.frombuffer(rf.readframes(rf.getnframes()), dtype="<i2")
-                    start_idx = round(float(scene.get("audioStartOffset", 0.0)) * RATE)
-                    need = round(float(scene["duration"]) * RATE)
-                    sliced = raw[start_idx : start_idx + need]
-                    if len(sliced) < need:
-                        sliced = np.pad(sliced, (0, need - len(sliced)))
-                    wf.writeframes(sliced.tobytes())
+                for scene, exact_dur in zip(resolved["scenes"], chunk_durations):
+                    audio_rel = scene.get("audioFile")
+                    need_bytes = round(exact_dur * RATE) * 2
+                    if audio_rel and (out / audio_rel).is_file():
+                        with wave.open(str(out / audio_rel), "rb") as rf:
+                            raw_bytes = rf.readframes(rf.getnframes())
+                        start_byte = max(0, round(float(scene.get("audioStartOffset", 0.0)) * RATE)) * 2
+                        sliced = raw_bytes[start_byte : start_byte + need_bytes]
+                        if len(sliced) < need_bytes:
+                            sliced = sliced + (b"\x00" * (need_bytes - len(sliced)))
+                    else:
+                        sliced = b"\x00" * need_bytes
+                    wf.writeframes(sliced)
 
             concat_txt = tmp / "concat.txt"
             concat_txt.write_text(
-                "\n".join(f"file '{c.as_posix()}'\nduration {s['duration']:.6f}" for c, s in zip(chunk_files, resolved["scenes"])),
+                "\n".join(f"file '{c.as_posix()}'\nduration {dur:.6f}" for c, dur in zip(chunk_files, chunk_durations)),
                 encoding="utf-8",
             )
 
-            final_mp4 = out / f"{quality}.mp4"
+            final_mp4 = out / f"{eff_quality}.mp4"
             subprocess.run(
                 [
                     ff,
@@ -268,20 +479,28 @@ def render_project(project_path: Path, out: Path, quality: str = "hd", aspect: s
                 check=True,
             )
 
-            srt_path = out / f"{quality}.srt"
+            srt_path = out / f"{eff_quality}.srt"
             srt_path.write_text("\n".join(subs), encoding="utf-8")
 
-            total_frames = sum(round(s["duration"] * fps) for s in resolved["scenes"])
             return {
                 "ok": True,
                 "video": str(final_mp4),
                 "subtitles": str(srt_path),
-                "project": str(out / "project.resolved.json"),
+                "project": str(resolved_file),
                 "width": width,
                 "height": height,
                 "fps": fps,
                 "frames": total_frames,
                 "duration": round(offset, 3),
+                "execution": {
+                    "mode": plan["active_mode"],
+                    "gpu_active": plan["gpu_active"],
+                    "low_vram": plan["low_vram"],
+                    "remotion_gl": remotion_gl,
+                    "ffmpeg_encoder": plan["ffmpeg_encoder"],
+                    "tts_provider": tts_provider,
+                    "concurrency": eff_concurrency,
+                },
             }
     finally:
         if public_stage.exists():
@@ -290,8 +509,9 @@ def render_project(project_path: Path, out: Path, quality: str = "hd", aspect: s
 
 def launch_editor(project_path: Path, out: Path, port: int = 4321):
     out = out.resolve()
+    plan = resolve_execution_plan(project_dir=project_path.resolve().parent)
     if not (out / "project.resolved.json").is_file():
-        resolve_project(project_path.resolve(), out)
+        resolve_project(project_path.resolve(), out, tts_provider=str(plan["tts_provider"]))
     server_js = Path(__file__).with_name("editor_server.mjs")
     renderer = find_renderer()
     subprocess.run(
@@ -305,12 +525,40 @@ if __name__ == "__main__":
     sub = parser.add_subparsers(dest="cmd", required=True)
     sub.add_parser("voices")
 
+    hw_p = sub.add_parser("hardware")
+    hw_p.add_argument("--write", action="store_true")
+    hw_p.add_argument("--check-services", action="store_true")
+
     r = sub.add_parser("render")
     r.add_argument("project", type=Path)
     r.add_argument("--out", type=Path, default=Path("renders"))
-    r.add_argument("--quality", choices=["preview", "hd", "4k"], default="hd")
+    r.add_argument("--quality", choices=["preview", "hd", "4k", "8k"], default=None)
     r.add_argument("--aspect", choices=["9:16", "16:9", "1:1"], default=None)
-    r.add_argument("--concurrency", type=int, default=2)
+    r.add_argument("--concurrency", type=int, default=None)
+    r.add_argument("--mode", choices=["auto", "local_cpu", "local_gpu", "remote_mcp"], default=None)
+    r.add_argument("--no-gpu", action="store_true")
+    r.add_argument("--from-resolved", action="store_true")
+
+    c_p = sub.add_parser("create")
+    c_p.add_argument("--story", type=Path, required=True)
+    c_p.add_argument("--name", default=None)
+    c_p.add_argument("--style", default="indian-2d-katha", choices=["tholu-mythological", "indian-2d-katha", "vector-suspense"])
+    c_p.add_argument("--language", default="hi-IN")
+    c_p.add_argument("--character-reference", type=Path, default=None)
+    c_p.add_argument("--rig-type", default="cutout")
+    c_p.add_argument("--background-resolution", default="8k")
+    c_p.add_argument("--output-resolution", default="4k", choices=["preview", "hd", "4k", "8k"])
+    c_p.add_argument("--aspect", default="16:9", choices=["9:16", "16:9", "1:1"])
+    c_p.add_argument("--fps", type=int, default=30)
+    c_p.add_argument("--mode", default="automatic", choices=["automatic", "director"])
+    c_p.add_argument("--render", action="store_true")
+
+    res_p = sub.add_parser("resume")
+    res_p.add_argument("project_dir", type=Path)
+    res_p.add_argument("--render", action="store_true")
+
+    val_p = sub.add_parser("validate")
+    val_p.add_argument("project", type=Path)
 
     e = sub.add_parser("edit")
     e.add_argument("project", type=Path)
@@ -321,8 +569,86 @@ if __name__ == "__main__":
     if args.cmd == "voices":
         sys.stdout.reconfigure(encoding="utf-8")
         list_all_voices()
+    elif args.cmd == "hardware":
+        info = probe_system(check_services=args.check_services)
+        if args.write:
+            saved = write_system_profile(info)
+            info["saved_to"] = str(saved)
+        print(format_summary(info))
+        print(json.dumps(info, ensure_ascii=False, indent=2))
     elif args.cmd == "render":
-        res = render_project(args.project, args.out, quality=args.quality, aspect=args.aspect, concurrency=args.concurrency)
+        res = render_project(
+            args.project,
+            args.out,
+            quality=args.quality,
+            aspect=args.aspect,
+            concurrency=args.concurrency,
+            cli_mode=args.mode,
+            no_gpu=args.no_gpu,
+            from_resolved=args.from_resolved,
+        )
         print(json.dumps(res, ensure_ascii=False))
+    elif args.cmd == "create":
+        repo_root = Path(__file__).resolve().parents[1]
+        if str(repo_root) not in sys.path:
+            sys.path.insert(0, str(repo_root))
+        from agents.orchestrator import ProductionOrchestrator
+        import project_store
+
+        story_text = args.story.read_text(encoding="utf-8-sig")
+        proj_name = args.name or args.story.stem
+        pdir = project_store.create_project_tree(
+            proj_name,
+            style_preset=args.style,
+            mode=args.mode,
+            aspect=args.aspect,
+            quality=args.output_resolution,
+            fps=args.fps,
+        )
+        orch = ProductionOrchestrator(pdir)
+        state = orch.run_pipeline(
+            story_text,
+            title=proj_name,
+            style_preset=args.style,
+            language=args.language,
+            fla_reference=args.character_reference,
+            execute_render=args.render,
+            quality=args.output_resolution,
+            aspect=args.aspect,
+            mode=args.mode,
+        )
+        print(json.dumps({"ok": state["status"] == "completed", "projectDir": str(pdir), "state": state["status"]}, ensure_ascii=False))
+    elif args.cmd == "resume":
+        repo_root = Path(__file__).resolve().parents[1]
+        if str(repo_root) not in sys.path:
+            sys.path.insert(0, str(repo_root))
+        from agents.orchestrator import ProductionOrchestrator
+
+        pdir = args.project_dir.resolve()
+        story_text = (pdir / "01_story" / "story.txt").read_text(encoding="utf-8-sig")
+        proj_meta = json.loads((pdir / "project.json").read_text(encoding="utf-8-sig"))
+        orch = ProductionOrchestrator(pdir)
+        state = orch.run_pipeline(
+            story_text,
+            title=proj_meta.get("title"),
+            style_preset=proj_meta.get("stylePreset", "indian-2d-katha"),
+            execute_render=args.render,
+            quality=proj_meta.get("quality", "4k"),
+            aspect=proj_meta.get("aspect", "16:9"),
+            mode=proj_meta.get("mode", "automatic"),
+        )
+        print(json.dumps({"ok": state["status"] == "completed", "state": state["status"]}, ensure_ascii=False))
+    elif args.cmd == "validate":
+        repo_root = Path(__file__).resolve().parents[1]
+        if str(repo_root) not in sys.path:
+            sys.path.insert(0, str(repo_root))
+        from agents.qc import validate_movie_project
+
+        pfile = args.project.resolve()
+        pdata = json.loads(pfile.read_text(encoding="utf-8-sig"))
+        rep = validate_movie_project(pfile.parent, pdata)
+        print(json.dumps(rep, ensure_ascii=False, indent=2))
+        if not rep["ok"]:
+            sys.exit(1)
     elif args.cmd == "edit":
         launch_editor(args.project, args.out, port=args.port)

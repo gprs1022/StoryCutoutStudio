@@ -1,0 +1,26 @@
+{
+  "id": "vector-suspense",
+  "displayName": "Atmospheric 2D Vector Horror/Suspense (Baayin Taraf Style)",
+  "jointStyle": "seamless",
+  "defaultAspect": "16:9",
+  "defaultFps": 30,
+  "cameraStyle": {
+    "preferWideTheatrical": false,
+    "allowPanTilt": true,
+    "backgroundBlurPx": 2,
+    "foregroundOtsBlurPx": 2,
+    "vignette": 0.48,
+    "rimGlow": false,
+    "slowPushIn": true
+  },
+  "subtitleStyle": {
+    "mode": "word_highlight",
+    "uppercase": false,
+    "fontFamily": "Segoe UI, sans-serif",
+    "textColor": "#FFFFFF",
+    "highlightColor": "#EF4444",
+    "quoteItalic": true,
+    "quoteAccentBar": "#EF4444",
+    "cardBackground": "none"
+  }
+}

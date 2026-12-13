@@ -6,6 +6,10 @@ import subprocess
 import sys
 from pathlib import Path
 
+_SCRIPTS_DIR = Path(__file__).resolve().parent
+if str(_SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(_SCRIPTS_DIR))
+
 from studio import render_project
 
 
@@ -18,6 +22,9 @@ def run(request: dict, assets: Path, out: Path) -> dict:
     aspect = request.get("aspect")
     if aspect and aspect not in ("9:16", "16:9", "1:1"):
         raise ValueError("aspect must be 9:16, 16:9, or 1:1")
+    cli_mode = request.get("executionMode")
+    if cli_mode and cli_mode not in ("auto", "local_cpu", "local_gpu", "remote_mcp"):
+        raise ValueError("executionMode must be auto, local_cpu, local_gpu, or remote_mcp")
 
     project = request["project"]
     cast = project["characters"]
@@ -36,7 +43,7 @@ def run(request: dict, assets: Path, out: Path) -> dict:
     project_path = out / "project.json"
     project_path.write_text(json.dumps(project, ensure_ascii=False, indent=2), encoding="utf-8")
     with contextlib.redirect_stdout(sys.stderr):
-        return render_project(project_path, out, quality=quality, aspect=aspect)
+        return render_project(project_path, out, quality=quality, aspect=aspect, cli_mode=cli_mode)
 
 
 if __name__ == "__main__":

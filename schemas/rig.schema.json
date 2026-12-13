@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "storycutout://schemas/rig.schema.json",
+  "title": "StoryCutout Cutout Rig v1",
+  "type": "object",
+  "required": ["schemaVersion", "characterId", "viewId", "jointStyle", "bones"],
+  "properties": {
+    "schemaVersion": { "type": "string", "const": "1.0" },
+    "characterId": { "type": "string", "minLength": 1 },
+    "viewId": {
+      "type": "string",
+      "enum": ["front", "three_quarter_front", "side_left", "side_right", "three_quarter_back", "back"]
+    },
+    "jointStyle": {
+      "type": "string",
+      "enum": ["seamless", "ink_seam", "tholu_rivet"]
+    },
+    "referenceHeightPx": { "type": "number", "minimum": 64 },
+    "bones": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "partId", "pivotX", "pivotY", "layerIndex"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "parentBone": { "type": ["string", "null"] },
+          "partId": { "type": "string", "minLength": 1 },
+          "assetPng": { "type": "string" },
+          "assetSvg": { "type": "string" },
+          "pivotX": { "type": "number" },
+          "pivotY": { "type": "number" },
+          "width": { "type": "number", "minimum": 1 },
+          "height": { "type": "number", "minimum": 1 },
+          "defaultX": { "type": "number" },
+          "defaultY": { "type": "number" },
+          "defaultRotation": { "type": "number" },
+          "scaleX": { "type": "number" },
+          "scaleY": { "type": "number" },
+          "layerIndex": { "type": "integer" },
+          "minAngle": { "type": "number" },
+          "maxAngle": { "type": "number" },
+          "ikChain": { "type": ["string", "null"] },
+          "visible": { "type": "boolean" }
+        }
+      }
+    },
+    "attachments": { "type": "object" },
+    "visemes": { "type": "object" },
+    "expressions": { "type": "object" },
+    "supportedPoses": { "type": "array", "items": { "type": "string" } },
+    "meshDeformers": { "type": "array" }
+  }
+}

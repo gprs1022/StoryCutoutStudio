@@ -25,10 +25,26 @@ if (Test-Path $PyExe) {
     & $PyExe -m pip install -q -r (Join-Path $RepoDir "requirements.txt")
 }
 
-Write-Host "[3/4] Syncing scripts and rebuilding NLE Frame Editor..."
+Write-Host "[3/4] Syncing runtime modules and rebuilding NLE Frame Editor..."
+if (Test-Path $ScriptsDir) { Remove-Item $ScriptsDir -Recurse -Force }
 New-Item -ItemType Directory -Force -Path $ScriptsDir, $RendererDir | Out-Null
 Copy-Item (Join-Path $RepoDir "scripts\*") $ScriptsDir -Recurse -Force
-Copy-Item (Join-Path $RepoDir "renderer\*") $RendererDir -Recurse -Force -Exclude "node_modules","dist-editor","out"
+foreach ($mod in @("agents", "providers", "presets", "schemas", "knowledge")) {
+    $srcMod = Join-Path $RepoDir $mod
+    $dstMod = Join-Path $HomeDir $mod
+    if (Test-Path $dstMod) { Remove-Item $dstMod -Recurse -Force }
+    if (Test-Path $srcMod) { Copy-Item $srcMod $dstMod -Recurse -Force }
+}
+$CfgDst = Join-Path $HomeDir "config.yaml"
+if (-not (Test-Path $CfgDst)) { Copy-Item (Join-Path $RepoDir "config.yaml") $CfgDst -Force }
+Set-Content -Path (Join-Path $HomeDir "storycutout.cmd") -Value "@echo off`r`n`"$PyExe`" `"$(Join-Path $ScriptsDir 'studio.py')`" %*" -Encoding Ascii
+foreach ($sub in @("src", "public")) {
+    $stale = Join-Path $RendererDir $sub
+    if (Test-Path $stale) { Remove-Item $stale -Recurse -Force }
+}
+Copy-Item (Join-Path $RepoDir "renderer\package.json"),(Join-Path $RepoDir "renderer\tsconfig.json"),(Join-Path $RepoDir "renderer\remotion.config.ts"),(Join-Path $RepoDir "renderer\index.html"),(Join-Path $RepoDir "renderer\vite.config.ts") $RendererDir -Force
+Copy-Item (Join-Path $RepoDir "renderer\src") (Join-Path $RendererDir "src") -Recurse -Force
+Copy-Item (Join-Path $RepoDir "renderer\public") (Join-Path $RendererDir "public") -Recurse -Force
 Push-Location $RendererDir
 try {
     npm install --no-audit --no-fund

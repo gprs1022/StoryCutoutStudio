@@ -1,0 +1,31 @@
+{
+  "id": "pointing",
+  "loop": false,
+  "duration": 0.8,
+  "poseState": "stand",
+  "keyframes": [
+    {
+      "t": 0.0,
+      "bones": {
+        "upper_arm_right": -15,
+        "forearm_right": -10
+      }
+    },
+    {
+      "t": 0.5,
+      "bones": {
+        "upper_arm_right": -78,
+        "forearm_right": -12,
+        "head": -6
+      }
+    },
+    {
+      "t": 0.8,
+      "bones": {
+        "upper_arm_right": -74,
+        "forearm_right": -10,
+        "head": -5
+      }
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "id": "crying",
+  "loop": true,
+  "duration": 1.1,
+  "poseState": "stand",
+  "keyframes": [
+    {
+      "t": 0.0,
+      "bones": {
+        "head": 14,
+        "upper_torso": 8,
+        "upper_arm_right": -58,
+        "forearm_right": -98
+      }
+    },
+    {
+      "t": 0.55,
+      "bones": {
+        "head": 18,
+        "upper_torso": 10,
+        "upper_arm_right": -62,
+        "forearm_right": -102
+      }
+    },
+    {
+      "t": 1.1,
+      "bones": {
+        "head": 14,
+        "upper_torso": 8,
+        "upper_arm_right": -58,
+        "forearm_right": -98
+      }
+    }
+  ]
+}

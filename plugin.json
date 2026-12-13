@@ -1,7 +1,7 @@
 {
   "name": "storycutout",
   "displayName": "StoryCutout",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "StoryCutout — A Story to 2D Animation Agent Skill for Windows, macOS, and Linux. Turn your stories into animated shorts (30s to 10m) with custom characters, offline Hindi/English voices, lip sync, subtitles, browser NLE frame editor, and 4K export.",
   "logo": "assets/logo.png",
   "author": {

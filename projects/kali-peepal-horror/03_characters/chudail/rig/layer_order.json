@@ -1,0 +1,134 @@
+[
+  {
+    "id": "hair_back",
+    "layerIndex": 4
+  },
+  {
+    "id": "thigh_left",
+    "layerIndex": 5
+  },
+  {
+    "id": "upper_arm_left",
+    "layerIndex": 6
+  },
+  {
+    "id": "lower_leg_left",
+    "layerIndex": 6
+  },
+  {
+    "id": "forearm_left",
+    "layerIndex": 7
+  },
+  {
+    "id": "foot_left",
+    "layerIndex": 7
+  },
+  {
+    "id": "hand_left",
+    "layerIndex": 8
+  },
+  {
+    "id": "pelvis",
+    "layerIndex": 10
+  },
+  {
+    "id": "lower_torso",
+    "layerIndex": 11
+  },
+  {
+    "id": "upper_torso",
+    "layerIndex": 12
+  },
+  {
+    "id": "neck",
+    "layerIndex": 13
+  },
+  {
+    "id": "thigh_right",
+    "layerIndex": 13
+  },
+  {
+    "id": "ear_left",
+    "layerIndex": 14
+  },
+  {
+    "id": "ear_right",
+    "layerIndex": 14
+  },
+  {
+    "id": "lower_leg_right",
+    "layerIndex": 14
+  },
+  {
+    "id": "head",
+    "layerIndex": 15
+  },
+  {
+    "id": "foot_right",
+    "layerIndex": 15
+  },
+  {
+    "id": "jaw",
+    "layerIndex": 16
+  },
+  {
+    "id": "eye_left",
+    "layerIndex": 17
+  },
+  {
+    "id": "eye_right",
+    "layerIndex": 17
+  },
+  {
+    "id": "pupil_left",
+    "layerIndex": 18
+  },
+  {
+    "id": "pupil_right",
+    "layerIndex": 18
+  },
+  {
+    "id": "eyelid_left",
+    "layerIndex": 19
+  },
+  {
+    "id": "eyelid_right",
+    "layerIndex": 19
+  },
+  {
+    "id": "nose",
+    "layerIndex": 19
+  },
+  {
+    "id": "eyebrow_left",
+    "layerIndex": 20
+  },
+  {
+    "id": "eyebrow_right",
+    "layerIndex": 20
+  },
+  {
+    "id": "mouth",
+    "layerIndex": 21
+  },
+  {
+    "id": "hair_front",
+    "layerIndex": 22
+  },
+  {
+    "id": "saree_pallu",
+    "layerIndex": 23
+  },
+  {
+    "id": "upper_arm_right",
+    "layerIndex": 24
+  },
+  {
+    "id": "forearm_right",
+    "layerIndex": 25
+  },
+  {
+    "id": "hand_right",
+    "layerIndex": 26
+  }
+]

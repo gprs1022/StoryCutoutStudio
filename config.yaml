@@ -17,6 +17,10 @@ local_gpu:
     - wan-2.1-1.3b
   low_vram: true
   working_resolution: 480p
+  ffmpeg_encoder: auto # auto | h264_nvenc | libx264
+  tts_device: auto # auto | cuda | cpu
+  remotion_gl: auto # auto | angle | swangle | swiftshader
+  comfyui_url: http://127.0.0.1:8188
 
 remote_mcp:
   enabled: true

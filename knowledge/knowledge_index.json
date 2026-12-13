@@ -1,0 +1,249 @@
+{
+  "entries": [
+    {
+      "assetId": "story-project",
+      "assetType": "project_style",
+      "category": "Preferred style",
+      "status": "approved",
+      "notes": "Auto-recorded completed pipeline style",
+      "metadata": {
+        "stylePreset": "vector-suspense"
+      },
+      "timestamp": "2026-12-13T19:00:20.589639+00:00"
+    },
+    {
+      "assetId": "scene-haunted-well",
+      "assetType": "project_style",
+      "category": "Preferred style",
+      "status": "approved",
+      "notes": "Auto-recorded completed pipeline style",
+      "metadata": {
+        "stylePreset": "vector-suspense"
+      },
+      "timestamp": "2026-12-13T19:02:55.409572+00:00"
+    },
+    {
+      "assetId": "cli_smoke",
+      "assetType": "project_style",
+      "category": "Preferred style",
+      "status": "approved",
+      "notes": "Auto-recorded completed pipeline style",
+      "metadata": {
+        "stylePreset": "indian-2d-katha"
+      },
+      "timestamp": "2026-12-13T19:02:56.966918+00:00"
+    }
+  ],
+  "feedback": [
+    {
+      "assetId": "scene-haunted-well",
+      "assetType": "project_style",
+      "category": "Preferred style",
+      "status": "approved",
+      "notes": "Auto-recorded completed pipeline style",
+      "metadata": {
+        "stylePreset": "vector-suspense"
+      },
+      "timestamp": "2026-12-13T18:25:52.030108+00:00"
+    },
+    {
+      "assetId": "cli_smoke",
+      "assetType": "project_style",
+      "category": "Preferred style",
+      "status": "approved",
+      "notes": "Auto-recorded completed pipeline style",
+      "metadata": {
+        "stylePreset": "indian-2d-katha"
+      },
+      "timestamp": "2026-12-13T18:25:53.814018+00:00"
+    },
+    {
+      "assetId": "story-project",
+      "assetType": "project_style",
+      "category": "Preferred style",
+      "status": "approved",
+      "notes": "Auto-recorded completed pipeline style",
+      "metadata": {
+        "stylePreset": "vector-suspense"
+      },
+      "timestamp": "2026-12-13T18:26:38.452113+00:00"
+    },
+    {
+      "assetId": "scene-haunted-well",
+      "assetType": "project_style",
+      "category": "Preferred style",
+      "status": "approved",
+      "notes": "Auto-recorded completed pipeline style",
+      "metadata": {
+        "stylePreset": "vector-suspense"
+      },
+      "timestamp": "2026-12-13T18:27:16.294495+00:00"
+    },
+    {
+      "assetId": "cli_smoke",
+      "assetType": "project_style",
+      "category": "Preferred style",
+      "status": "approved",
+      "notes": "Auto-recorded completed pipeline style",
+      "metadata": {
+        "stylePreset": "indian-2d-katha"
+      },
+      "timestamp": "2026-12-13T18:27:17.929164+00:00"
+    },
+    {
+      "assetId": "scene-haunted-well",
+      "assetType": "project_style",
+      "category": "Preferred style",
+      "status": "approved",
+      "notes": "Auto-recorded completed pipeline style",
+      "metadata": {
+        "stylePreset": "vector-suspense"
+      },
+      "timestamp": "2026-12-13T18:27:36.403707+00:00"
+    },
+    {
+      "assetId": "cli_smoke",
+      "assetType": "project_style",
+      "category": "Preferred style",
+      "status": "approved",
+      "notes": "Auto-recorded completed pipeline style",
+      "metadata": {
+        "stylePreset": "indian-2d-katha"
+      },
+      "timestamp": "2026-12-13T18:27:38.055869+00:00"
+    },
+    {
+      "assetId": "scene-haunted-well",
+      "assetType": "project_style",
+      "category": "Preferred style",
+      "status": "approved",
+      "notes": "Auto-recorded completed pipeline style",
+      "metadata": {
+        "stylePreset": "vector-suspense"
+      },
+      "timestamp": "2026-12-13T18:44:34.335284+00:00"
+    },
+    {
+      "assetId": "cli_smoke",
+      "assetType": "project_style",
+      "category": "Preferred style",
+      "status": "approved",
+      "notes": "Auto-recorded completed pipeline style",
+      "metadata": {
+        "stylePreset": "indian-2d-katha"
+      },
+      "timestamp": "2026-12-13T18:44:35.413705+00:00"
+    },
+    {
+      "assetId": "scene-haunted-well",
+      "assetType": "project_style",
+      "category": "Preferred style",
+      "status": "approved",
+      "notes": "Auto-recorded completed pipeline style",
+      "metadata": {
+        "stylePreset": "vector-suspense"
+      },
+      "timestamp": "2026-12-13T18:58:54.021908+00:00"
+    },
+    {
+      "assetId": "cli_smoke",
+      "assetType": "project_style",
+      "category": "Preferred style",
+      "status": "approved",
+      "notes": "Auto-recorded completed pipeline style",
+      "metadata": {
+        "stylePreset": "indian-2d-katha"
+      },
+      "timestamp": "2026-12-13T18:58:55.532432+00:00"
+    },
+    {
+      "assetId": "story-project",
+      "assetType": "project_style",
+      "category": "Preferred style",
+      "status": "approved",
+      "notes": "Auto-recorded completed pipeline style",
+      "metadata": {
+        "stylePreset": "vector-suspense"
+      },
+      "timestamp": "2026-12-13T18:59:39.163792+00:00"
+    },
+    {
+      "assetId": "scene-haunted-well",
+      "assetType": "project_style",
+      "category": "Preferred style",
+      "status": "approved",
+      "notes": "Auto-recorded completed pipeline style",
+      "metadata": {
+        "stylePreset": "vector-suspense"
+      },
+      "timestamp": "2026-12-13T18:59:52.682596+00:00"
+    },
+    {
+      "assetId": "cli_smoke",
+      "assetType": "project_style",
+      "category": "Preferred style",
+      "status": "approved",
+      "notes": "Auto-recorded completed pipeline style",
+      "metadata": {
+        "stylePreset": "indian-2d-katha"
+      },
+      "timestamp": "2026-12-13T18:59:54.132993+00:00"
+    },
+    {
+      "assetId": "scene-haunted-well",
+      "assetType": "project_style",
+      "category": "Preferred style",
+      "status": "approved",
+      "notes": "Auto-recorded completed pipeline style",
+      "metadata": {
+        "stylePreset": "vector-suspense"
+      },
+      "timestamp": "2026-12-13T19:00:16.567729+00:00"
+    },
+    {
+      "assetId": "cli_smoke",
+      "assetType": "project_style",
+      "category": "Preferred style",
+      "status": "approved",
+      "notes": "Auto-recorded completed pipeline style",
+      "metadata": {
+        "stylePreset": "indian-2d-katha"
+      },
+      "timestamp": "2026-12-13T19:00:18.037355+00:00"
+    },
+    {
+      "assetId": "story-project",
+      "assetType": "project_style",
+      "category": "Preferred style",
+      "status": "approved",
+      "notes": "Auto-recorded completed pipeline style",
+      "metadata": {
+        "stylePreset": "vector-suspense"
+      },
+      "timestamp": "2026-12-13T19:00:20.589639+00:00"
+    },
+    {
+      "assetId": "scene-haunted-well",
+      "assetType": "project_style",
+      "category": "Preferred style",
+      "status": "approved",
+      "notes": "Auto-recorded completed pipeline style",
+      "metadata": {
+        "stylePreset": "vector-suspense"
+      },
+      "timestamp": "2026-12-13T19:02:55.409572+00:00"
+    },
+    {
+      "assetId": "cli_smoke",
+      "assetType": "project_style",
+      "category": "Preferred style",
+      "status": "approved",
+      "notes": "Auto-recorded completed pipeline style",
+      "metadata": {
+        "stylePreset": "indian-2d-katha"
+      },
+      "timestamp": "2026-12-13T19:02:56.966918+00:00"
+    }
+  ],
+  "repairs": []
+}

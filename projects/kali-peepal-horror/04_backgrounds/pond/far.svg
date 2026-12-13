@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 7680 4320" width="7680" height="4320">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#060913"/><stop offset="100%" stop-color="#1A2342"/></linearGradient>
+    <radialGradient id="orbGlow" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#FFFBEB" stop-opacity="0.95"/><stop offset="45%" stop-color="#FDE68A" stop-opacity="0.35"/><stop offset="100%" stop-color="#FDE68A" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="7680" height="4320" fill="url(#sky)"/>
+  <circle cx="5990" cy="950" r="950" fill="url(#orbGlow)"/>
+  <circle cx="5990" cy="950" r="293" fill="#F8FAFC"/>
+  <path d="M 921 777 Q 1382 518 1996 691 Q 2611 604 2918 864 Z" fill="#CBD5E1" opacity="0.22"/>
+  <path d="M 0 2678 Q 1382 1814 2918 2419 Q 4761 1728 6451 2332 L 7680 2073 L 7680 4320 L 0 4320 Z" fill="#0369A1" opacity="0.58"/>
+  <path d="M 0 2937 Q 2150 2289 4300 2721 Q 6144 2160 7680 2635 L 7680 4320 L 0 4320 Z" fill="#0369A1" opacity="0.82"/>
+</svg>

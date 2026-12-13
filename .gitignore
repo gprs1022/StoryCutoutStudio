@@ -5,6 +5,10 @@ dist-editor/
 renders/
 out/
 .cache/
+cache/
+logs/
+projects/*/13_render/
+projects/*/14_final_export/
 models/
 *.mp4
 *.wav

@@ -33,10 +33,25 @@ for file in voices-v1.0.bin kokoro-v1.0.onnx; do
   fi
 done
 
-# 3. Scripts, Remotion + Frame Editor UI
-echo "[4/5] Setting up Scripts, Remotion renderer & Frame Editor UI..."
+# 3. Scripts, Runtime Modules, Config, Remotion + Frame Editor UI
+echo "[4/5] Setting up Scripts, Runtime Modules, Config, Remotion renderer & Frame Editor UI..."
+rm -rf "$HOME_DIR/scripts"
 mkdir -p "$HOME_DIR/scripts"
 cp -R "$REPO_DIR/scripts/"* "$HOME_DIR/scripts/"
+for mod in agents providers presets schemas knowledge; do
+  rm -rf "$HOME_DIR/$mod"
+  if [ -d "$REPO_DIR/$mod" ]; then
+    cp -R "$REPO_DIR/$mod" "$HOME_DIR/$mod"
+  fi
+done
+if [ ! -f "$HOME_DIR/config.yaml" ] && [ -f "$REPO_DIR/config.yaml" ]; then
+  cp "$REPO_DIR/config.yaml" "$HOME_DIR/config.yaml"
+fi
+cat > "$HOME_DIR/storycutout" <<EOF
+#!/usr/bin/env bash
+exec "$PY_EXE" "$HOME_DIR/scripts/studio.py" "\$@"
+EOF
+chmod +x "$HOME_DIR/storycutout"
 rm -rf "$RENDERER_DIR/src" "$RENDERER_DIR/public"
 cp -R "$REPO_DIR/renderer/package.json" "$REPO_DIR/renderer/tsconfig.json" "$REPO_DIR/renderer/remotion.config.ts" "$REPO_DIR/renderer/index.html" "$REPO_DIR/renderer/vite.config.ts" "$RENDERER_DIR/"
 cp -R "$REPO_DIR/renderer/src" "$REPO_DIR/renderer/public" "$RENDERER_DIR/"
@@ -47,8 +62,9 @@ npx remotion browser ensure
 npx vite build
 popd >/dev/null
 
-# 4. Register Plugin & Simple Command Skills across IDEs
-echo "[5/5] Registering StoryCutout Plugin & Simple Commands..."
+# 4. Probe Hardware & Register Plugin & Simple Command Skills across IDEs
+echo "[5/5] Probing Hardware & Registering StoryCutout Plugin..."
+"$PY_EXE" "$HOME_DIR/scripts/hardware.py" --write
 PLUGIN_TARGET="$HOME/.gemini/config/plugins/storycutout"
 mkdir -p "$(dirname "$PLUGIN_TARGET")"
 rm -rf "$PLUGIN_TARGET"

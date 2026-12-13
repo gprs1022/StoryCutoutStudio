@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "storycutout://schemas/project.schema.json",
+  "title": "StoryCutout Canonical Project v3",
+  "type": "object",
+  "required": ["schemaVersion", "projectId", "title", "aspect", "quality", "fps", "characters", "scenes"],
+  "properties": {
+    "schemaVersion": { "type": "string", "const": "3.0" },
+    "projectId": { "type": "string", "minLength": 1 },
+    "title": { "type": "string", "minLength": 1 },
+    "mode": { "type": "string", "enum": ["automatic", "director"] },
+    "stylePreset": {
+      "type": "string",
+      "enum": ["tholu-mythological", "indian-2d-katha", "vector-suspense"]
+    },
+    "aspect": { "type": "string", "enum": ["9:16", "16:9", "1:1"] },
+    "quality": { "type": "string", "enum": ["preview", "hd", "4k", "8k"] },
+    "fps": { "type": "integer", "minimum": 12, "maximum": 60 },
+    "characters": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["voice"],
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "voice": { "type": "string" },
+          "pitch": { "type": "number" },
+          "speed": { "type": "number" },
+          "lang": { "type": "string" },
+          "rig": { "type": "string" },
+          "rigPath": { "type": "string" },
+          "sprite": { "type": "string" },
+          "mouth": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 }
+        }
+      }
+    },
+    "locations": { "type": "object" },
+    "audioMix": {
+      "type": "object",
+      "properties": {
+        "targetLufs": { "type": "number" },
+        "maxTruePeakDb": { "type": "number" },
+        "dialogueStem": { "type": "string" },
+        "musicStem": { "type": "string" },
+        "sfxStem": { "type": "string" },
+        "chantStem": { "type": "string" }
+      }
+    },
+    "scenes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "title"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "title": { "type": "string" },
+          "locationId": { "type": "string" },
+          "duration": { "type": "number", "exclusiveMinimum": 0 },
+          "fps": { "type": "integer", "minimum": 12, "maximum": 60 },
+          "audioStartOffset": { "type": "number", "minimum": 0 },
+          "layers": {
+            "type": "object",
+            "properties": {
+              "far": { "type": "string" },
+              "mid": { "type": "string" },
+              "nearForeground": { "type": "string" },
+              "lighting": { "type": "string" },
+              "vignette": { "type": "number" },
+              "blurAmount": { "type": "number" }
+            }
+          },
+          "shots": { "type": "array" },
+          "cast": { "type": "array", "items": { "type": "string" } },
+          "placements": { "type": "object" },
+          "keyframes": { "type": "array" },
+          "vfx": { "type": "array" },
+          "segments": { "type": "array" },
+          "lines": { "type": "array" }
+        }
+      }
+    }
+  }
+}

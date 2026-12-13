@@ -1,0 +1,126 @@
+[
+  {
+    "sceneId": "scene-1",
+    "title": "Scene 1",
+    "locationId": "forest",
+    "timeOfDay": "night",
+    "weather": "rain",
+    "cast": [
+      "ramesh",
+      "meera"
+    ],
+    "shots": [
+      {
+        "shotId": "scene-1-shot-1",
+        "type": "medium",
+        "who": "ramesh",
+        "dialogue": "Raat kaafi gehri ho gayi hai, aur gaon ki gali mein tez baarish aur kohra chhaya hai.",
+        "start": 0.35,
+        "estimatedDuration": 7.73,
+        "emotion": "scared"
+      },
+      {
+        "shotId": "scene-1-shot-2",
+        "type": "medium",
+        "who": "meera",
+        "dialogue": "Ramesh bhaiya, aage jungle wale raaste par mat jaana, wahan purani haveli ke paas khatra hai.",
+        "start": 8.38,
+        "estimatedDuration": 7.27,
+        "emotion": "scared"
+      }
+    ]
+  },
+  {
+    "sceneId": "scene-2",
+    "title": "Scene 2",
+    "locationId": "village",
+    "timeOfDay": "night",
+    "weather": "rain",
+    "cast": [
+      "ramesh",
+      "meera"
+    ],
+    "shots": [
+      {
+        "shotId": "scene-2-shot-1",
+        "type": "medium",
+        "who": "ramesh",
+        "dialogue": "Mujhe jaldi ghar pahunchna hai, chahe raasta jungle aur talab ke kinare se hi kyun na guzre.",
+        "start": 0.35,
+        "estimatedDuration": 7.73,
+        "emotion": "scared"
+      },
+      {
+        "shotId": "scene-2-shot-2",
+        "type": "medium",
+        "who": "meera",
+        "dialogue": "Dekho! Peepal ke ped ke peeche koi safed chhaya baithi hui humein dekh rahi hai!",
+        "start": 8.38,
+        "estimatedDuration": 6.82,
+        "emotion": "scared"
+      }
+    ]
+  },
+  {
+    "sceneId": "scene-3",
+    "title": "Scene 3",
+    "locationId": "pond",
+    "timeOfDay": "night",
+    "weather": "rain",
+    "cast": [
+      "chudail",
+      "ramesh"
+    ],
+    "shots": [
+      {
+        "shotId": "scene-3-shot-1",
+        "type": "medium",
+        "who": "chudail",
+        "dialogue": "Aao Ramesh... is purani haveli aur talab par main saalon se kisi musafir ka intezar kar rahi hoon.",
+        "start": 0.35,
+        "estimatedDuration": 8.18,
+        "emotion": "scared"
+      },
+      {
+        "shotId": "scene-3-shot-2",
+        "type": "medium",
+        "who": "ramesh",
+        "dialogue": "Hey bhagwan! Yeh toh bhoot hai! Meera jaldi bhaago!",
+        "start": 8.83,
+        "estimatedDuration": 4.09,
+        "emotion": "scared"
+      }
+    ]
+  },
+  {
+    "sceneId": "scene-4",
+    "title": "Scene 4",
+    "locationId": "haunted",
+    "timeOfDay": "night",
+    "weather": "rain",
+    "cast": [
+      "meera",
+      "ramesh"
+    ],
+    "shots": [
+      {
+        "shotId": "scene-4-shot-1",
+        "type": "medium",
+        "who": "meera",
+        "dialogue": "Shukr hai hum gaon waapas aa gaye, aur subah ki roshni mein sab surakshit hai.",
+        "start": 0.35,
+        "estimatedDuration": 6.82,
+        "emotion": "scared"
+      },
+      {
+        "shotId": "scene-4-shot-2",
+        "type": "medium",
+        "who": "ramesh",
+        "dialogue": "Aaj ke baad raat mein akela kabhi jungle aur haveli ke paas nahi jaaunga.",
+        "start": 7.47,
+        "estimatedDuration": 6.36,
+        "emotion": "scared"
+      }
+    ]
+  }
+]

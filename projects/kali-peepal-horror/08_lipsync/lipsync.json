@@ -1,0 +1,727 @@
+{
+  "scene-1": [
+    {
+      "shotId": "scene-1-shot-1",
+      "precision": "rms_fallback",
+      "duration": 7.73,
+      "visemes": [
+        {
+          "start": 0.35,
+          "end": 8.08,
+          "shape": "A"
+        }
+      ],
+      "wordTimings": [
+        {
+          "word": "Raat",
+          "start": 0.35,
+          "end": 0.798
+        },
+        {
+          "word": "kaafi",
+          "start": 0.798,
+          "end": 1.358
+        },
+        {
+          "word": "gehri",
+          "start": 1.358,
+          "end": 1.918
+        },
+        {
+          "word": "ho",
+          "start": 1.918,
+          "end": 2.142
+        },
+        {
+          "word": "gayi",
+          "start": 2.142,
+          "end": 2.591
+        },
+        {
+          "word": "hai,",
+          "start": 2.591,
+          "end": 3.039
+        },
+        {
+          "word": "aur",
+          "start": 3.039,
+          "end": 3.375
+        },
+        {
+          "word": "gaon",
+          "start": 3.375,
+          "end": 3.823
+        },
+        {
+          "word": "ki",
+          "start": 3.823,
+          "end": 4.047
+        },
+        {
+          "word": "gali",
+          "start": 4.047,
+          "end": 4.495
+        },
+        {
+          "word": "mein",
+          "start": 4.495,
+          "end": 4.943
+        },
+        {
+          "word": "tez",
+          "start": 4.943,
+          "end": 5.279
+        },
+        {
+          "word": "baarish",
+          "start": 5.279,
+          "end": 6.063
+        },
+        {
+          "word": "aur",
+          "start": 6.063,
+          "end": 6.4
+        },
+        {
+          "word": "kohra",
+          "start": 6.4,
+          "end": 6.96
+        },
+        {
+          "word": "chhaya",
+          "start": 6.96,
+          "end": 7.632
+        },
+        {
+          "word": "hai.",
+          "start": 7.632,
+          "end": 8.08
+        }
+      ]
+    },
+    {
+      "shotId": "scene-1-shot-2",
+      "precision": "rms_fallback",
+      "duration": 7.27,
+      "visemes": [
+        {
+          "start": 8.38,
+          "end": 15.65,
+          "shape": "A"
+        }
+      ],
+      "wordTimings": [
+        {
+          "word": "Ramesh",
+          "start": 8.38,
+          "end": 8.939
+        },
+        {
+          "word": "bhaiya,",
+          "start": 8.939,
+          "end": 9.592
+        },
+        {
+          "word": "aage",
+          "start": 9.592,
+          "end": 9.964
+        },
+        {
+          "word": "jungle",
+          "start": 9.964,
+          "end": 10.524
+        },
+        {
+          "word": "wale",
+          "start": 10.524,
+          "end": 10.897
+        },
+        {
+          "word": "raaste",
+          "start": 10.897,
+          "end": 11.456
+        },
+        {
+          "word": "par",
+          "start": 11.456,
+          "end": 11.735
+        },
+        {
+          "word": "mat",
+          "start": 11.735,
+          "end": 12.015
+        },
+        {
+          "word": "jaana,",
+          "start": 12.015,
+          "end": 12.574
+        },
+        {
+          "word": "wahan",
+          "start": 12.574,
+          "end": 13.04
+        },
+        {
+          "word": "purani",
+          "start": 13.04,
+          "end": 13.599
+        },
+        {
+          "word": "haveli",
+          "start": 13.599,
+          "end": 14.159
+        },
+        {
+          "word": "ke",
+          "start": 14.159,
+          "end": 14.345
+        },
+        {
+          "word": "paas",
+          "start": 14.345,
+          "end": 14.718
+        },
+        {
+          "word": "khatra",
+          "start": 14.718,
+          "end": 15.277
+        },
+        {
+          "word": "hai.",
+          "start": 15.277,
+          "end": 15.65
+        }
+      ]
+    }
+  ],
+  "scene-2": [
+    {
+      "shotId": "scene-2-shot-1",
+      "precision": "rms_fallback",
+      "duration": 7.73,
+      "visemes": [
+        {
+          "start": 0.35,
+          "end": 8.08,
+          "shape": "A"
+        }
+      ],
+      "wordTimings": [
+        {
+          "word": "Mujhe",
+          "start": 0.35,
+          "end": 0.859
+        },
+        {
+          "word": "jaldi",
+          "start": 0.859,
+          "end": 1.367
+        },
+        {
+          "word": "ghar",
+          "start": 1.367,
+          "end": 1.774
+        },
+        {
+          "word": "pahunchna",
+          "start": 1.774,
+          "end": 2.689
+        },
+        {
+          "word": "hai,",
+          "start": 2.689,
+          "end": 3.096
+        },
+        {
+          "word": "chahe",
+          "start": 3.096,
+          "end": 3.605
+        },
+        {
+          "word": "raasta",
+          "start": 3.605,
+          "end": 4.215
+        },
+        {
+          "word": "jungle",
+          "start": 4.215,
+          "end": 4.825
+        },
+        {
+          "word": "aur",
+          "start": 4.825,
+          "end": 5.13
+        },
+        {
+          "word": "talab",
+          "start": 5.13,
+          "end": 5.639
+        },
+        {
+          "word": "ke",
+          "start": 5.639,
+          "end": 5.842
+        },
+        {
+          "word": "kinare",
+          "start": 5.842,
+          "end": 6.453
+        },
+        {
+          "word": "se",
+          "start": 6.453,
+          "end": 6.656
+        },
+        {
+          "word": "hi",
+          "start": 6.656,
+          "end": 6.859
+        },
+        {
+          "word": "kyun",
+          "start": 6.859,
+          "end": 7.266
+        },
+        {
+          "word": "na",
+          "start": 7.266,
+          "end": 7.47
+        },
+        {
+          "word": "guzre.",
+          "start": 7.47,
+          "end": 8.08
+        }
+      ]
+    },
+    {
+      "shotId": "scene-2-shot-2",
+      "precision": "rms_fallback",
+      "duration": 6.82,
+      "visemes": [
+        {
+          "start": 8.38,
+          "end": 15.2,
+          "shape": "A"
+        }
+      ],
+      "wordTimings": [
+        {
+          "word": "Dekho!",
+          "start": 8.38,
+          "end": 9.0
+        },
+        {
+          "word": "Peepal",
+          "start": 9.0,
+          "end": 9.62
+        },
+        {
+          "word": "ke",
+          "start": 9.62,
+          "end": 9.827
+        },
+        {
+          "word": "ped",
+          "start": 9.827,
+          "end": 10.137
+        },
+        {
+          "word": "ke",
+          "start": 10.137,
+          "end": 10.343
+        },
+        {
+          "word": "peeche",
+          "start": 10.343,
+          "end": 10.963
+        },
+        {
+          "word": "koi",
+          "start": 10.963,
+          "end": 11.273
+        },
+        {
+          "word": "safed",
+          "start": 11.273,
+          "end": 11.79
+        },
+        {
+          "word": "chhaya",
+          "start": 11.79,
+          "end": 12.41
+        },
+        {
+          "word": "baithi",
+          "start": 12.41,
+          "end": 13.03
+        },
+        {
+          "word": "hui",
+          "start": 13.03,
+          "end": 13.34
+        },
+        {
+          "word": "humein",
+          "start": 13.34,
+          "end": 13.96
+        },
+        {
+          "word": "dekh",
+          "start": 13.96,
+          "end": 14.373
+        },
+        {
+          "word": "rahi",
+          "start": 14.373,
+          "end": 14.787
+        },
+        {
+          "word": "hai!",
+          "start": 14.787,
+          "end": 15.2
+        }
+      ]
+    }
+  ],
+  "scene-3": [
+    {
+      "shotId": "scene-3-shot-1",
+      "precision": "rms_fallback",
+      "duration": 8.18,
+      "visemes": [
+        {
+          "start": 0.35,
+          "end": 8.53,
+          "shape": "A"
+        }
+      ],
+      "wordTimings": [
+        {
+          "word": "Aao",
+          "start": 0.35,
+          "end": 0.653
+        },
+        {
+          "word": "Ramesh...",
+          "start": 0.653,
+          "end": 1.562
+        },
+        {
+          "word": "is",
+          "start": 1.562,
+          "end": 1.764
+        },
+        {
+          "word": "purani",
+          "start": 1.764,
+          "end": 2.37
+        },
+        {
+          "word": "haveli",
+          "start": 2.37,
+          "end": 2.976
+        },
+        {
+          "word": "aur",
+          "start": 2.976,
+          "end": 3.279
+        },
+        {
+          "word": "talab",
+          "start": 3.279,
+          "end": 3.784
+        },
+        {
+          "word": "par",
+          "start": 3.784,
+          "end": 4.087
+        },
+        {
+          "word": "main",
+          "start": 4.087,
+          "end": 4.49
+        },
+        {
+          "word": "saalon",
+          "start": 4.49,
+          "end": 5.096
+        },
+        {
+          "word": "se",
+          "start": 5.096,
+          "end": 5.298
+        },
+        {
+          "word": "kisi",
+          "start": 5.298,
+          "end": 5.702
+        },
+        {
+          "word": "musafir",
+          "start": 5.702,
+          "end": 6.409
+        },
+        {
+          "word": "ka",
+          "start": 6.409,
+          "end": 6.611
+        },
+        {
+          "word": "intezar",
+          "start": 6.611,
+          "end": 7.318
+        },
+        {
+          "word": "kar",
+          "start": 7.318,
+          "end": 7.621
+        },
+        {
+          "word": "rahi",
+          "start": 7.621,
+          "end": 8.025
+        },
+        {
+          "word": "hoon.",
+          "start": 8.025,
+          "end": 8.53
+        }
+      ]
+    },
+    {
+      "shotId": "scene-3-shot-2",
+      "precision": "rms_fallback",
+      "duration": 4.09,
+      "visemes": [
+        {
+          "start": 8.83,
+          "end": 12.92,
+          "shape": "A"
+        }
+      ],
+      "wordTimings": [
+        {
+          "word": "Hey",
+          "start": 8.83,
+          "end": 9.115
+        },
+        {
+          "word": "bhagwan!",
+          "start": 9.115,
+          "end": 9.876
+        },
+        {
+          "word": "Yeh",
+          "start": 9.876,
+          "end": 10.162
+        },
+        {
+          "word": "toh",
+          "start": 10.162,
+          "end": 10.447
+        },
+        {
+          "word": "bhoot",
+          "start": 10.447,
+          "end": 10.923
+        },
+        {
+          "word": "hai!",
+          "start": 10.923,
+          "end": 11.303
+        },
+        {
+          "word": "Meera",
+          "start": 11.303,
+          "end": 11.779
+        },
+        {
+          "word": "jaldi",
+          "start": 11.779,
+          "end": 12.254
+        },
+        {
+          "word": "bhaago!",
+          "start": 12.254,
+          "end": 12.92
+        }
+      ]
+    }
+  ],
+  "scene-4": [
+    {
+      "shotId": "scene-4-shot-1",
+      "precision": "rms_fallback",
+      "duration": 6.82,
+      "visemes": [
+        {
+          "start": 0.35,
+          "end": 7.17,
+          "shape": "A"
+        }
+      ],
+      "wordTimings": [
+        {
+          "word": "Shukr",
+          "start": 0.35,
+          "end": 0.883
+        },
+        {
+          "word": "hai",
+          "start": 0.883,
+          "end": 1.203
+        },
+        {
+          "word": "hum",
+          "start": 1.203,
+          "end": 1.522
+        },
+        {
+          "word": "gaon",
+          "start": 1.522,
+          "end": 1.948
+        },
+        {
+          "word": "waapas",
+          "start": 1.948,
+          "end": 2.588
+        },
+        {
+          "word": "aa",
+          "start": 2.588,
+          "end": 2.801
+        },
+        {
+          "word": "gaye,",
+          "start": 2.801,
+          "end": 3.334
+        },
+        {
+          "word": "aur",
+          "start": 3.334,
+          "end": 3.653
+        },
+        {
+          "word": "subah",
+          "start": 3.653,
+          "end": 4.186
+        },
+        {
+          "word": "ki",
+          "start": 4.186,
+          "end": 4.399
+        },
+        {
+          "word": "roshni",
+          "start": 4.399,
+          "end": 5.039
+        },
+        {
+          "word": "mein",
+          "start": 5.039,
+          "end": 5.465
+        },
+        {
+          "word": "sab",
+          "start": 5.465,
+          "end": 5.785
+        },
+        {
+          "word": "surakshit",
+          "start": 5.785,
+          "end": 6.744
+        },
+        {
+          "word": "hai.",
+          "start": 6.744,
+          "end": 7.17
+        }
+      ]
+    },
+    {
+      "shotId": "scene-4-shot-2",
+      "precision": "rms_fallback",
+      "duration": 6.36,
+      "visemes": [
+        {
+          "start": 7.47,
+          "end": 13.83,
+          "shape": "A"
+        }
+      ],
+      "wordTimings": [
+        {
+          "word": "Aaj",
+          "start": 7.47,
+          "end": 7.788
+        },
+        {
+          "word": "ke",
+          "start": 7.788,
+          "end": 8.0
+        },
+        {
+          "word": "baad",
+          "start": 8.0,
+          "end": 8.424
+        },
+        {
+          "word": "raat",
+          "start": 8.424,
+          "end": 8.848
+        },
+        {
+          "word": "mein",
+          "start": 8.848,
+          "end": 9.272
+        },
+        {
+          "word": "akela",
+          "start": 9.272,
+          "end": 9.802
+        },
+        {
+          "word": "kabhi",
+          "start": 9.802,
+          "end": 10.332
+        },
+        {
+          "word": "jungle",
+          "start": 10.332,
+          "end": 10.968
+        },
+        {
+          "word": "aur",
+          "start": 10.968,
+          "end": 11.286
+        },
+        {
+          "word": "haveli",
+          "start": 11.286,
+          "end": 11.922
+        },
+        {
+          "word": "ke",
+          "start": 11.922,
+          "end": 12.134
+        },
+        {
+          "word": "paas",
+          "start": 12.134,
+          "end": 12.558
+        },
+        {
+          "word": "nahi",
+          "start": 12.558,
+          "end": 12.982
+        },
+        {
+          "word": "jaaunga.",
+          "start": 12.982,
+          "end": 13.83
+        }
+      ]
+    }
+  ]
+}

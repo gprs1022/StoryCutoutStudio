@@ -49,10 +49,26 @@ def main() -> None:
         print("[2/4] Updating Python dependencies...")
         run([str(py), "-m", "pip", "install", "-q", "-r", str(REPO_DIR / "requirements.txt")])
 
-    print("[3/4] Syncing scripts and rebuilding NLE Frame Editor...")
+    print("[3/4] Syncing runtime modules and rebuilding NLE Frame Editor...")
     SCRIPTS_DIR.mkdir(parents=True, exist_ok=True)
     RENDERER_DIR.mkdir(parents=True, exist_ok=True)
     copy_tree(REPO_DIR / "scripts", SCRIPTS_DIR, {"__pycache__"})
+    for runtime_dir in ("agents", "providers", "presets", "schemas", "knowledge"):
+        src_dir = REPO_DIR / runtime_dir
+        if src_dir.is_dir():
+            copy_tree(src_dir, HOME_DIR / runtime_dir, {"__pycache__"})
+    cfg_dst = HOME_DIR / "config.yaml"
+    if not cfg_dst.is_file() and (REPO_DIR / "config.yaml").is_file():
+        shutil.copy2(REPO_DIR / "config.yaml", cfg_dst)
+    if IS_WIN:
+        (HOME_DIR / "storycutout.cmd").write_text(
+            f'@echo off\r\n"{py}" "{SCRIPTS_DIR / "studio.py"}" %*\r\n',
+            encoding="utf-8",
+        )
+    else:
+        cli_bin = HOME_DIR / "storycutout"
+        cli_bin.write_text(f'#!/usr/bin/env bash\nexec "{py}" "{SCRIPTS_DIR / "studio.py"}" "$@"\n', encoding="utf-8")
+        cli_bin.chmod(0o755)
     for item in (REPO_DIR / "renderer").iterdir():
         if item.name in {"node_modules", "dist-editor", "out"}:
             continue

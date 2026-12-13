@@ -1,0 +1,28 @@
+{
+  "id": "stand_up",
+  "loop": false,
+  "duration": 1.0,
+  "poseState": "stand",
+  "keyframes": [
+    {
+      "t": 0.0,
+      "bones": {
+        "upper_torso": 12,
+        "thigh_left": -76,
+        "lower_leg_left": 80,
+        "thigh_right": -76,
+        "lower_leg_right": 80
+      }
+    },
+    {
+      "t": 1.0,
+      "bones": {
+        "upper_torso": 0,
+        "thigh_left": 0,
+        "lower_leg_left": 0,
+        "thigh_right": 0,
+        "lower_leg_right": 0
+      }
+    }
+  ]
+}
