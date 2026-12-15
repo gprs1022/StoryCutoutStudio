@@ -24,7 +24,7 @@ from agents.orchestrator import ProductionOrchestrator
 from agents.qc import validate_character_package, validate_movie_project
 from agents.story_analysis import analyze_story_to_screenplay
 import audio_mix
-from config import resolve_execution_plan
+from config import resolve_execution_plan, save_execution_config
 import fla_importer
 from hardware import find_ffmpeg_executable, probe_system
 import knowledge
@@ -46,6 +46,17 @@ def _j(data) -> str:
 def detect_hardware(check_services: bool = False) -> str:
     """Inspect local CPU, RAM, NVIDIA GPU/VRAM, FFmpeg NVENC, and CUDA availability."""
     return _j(probe_system(check_services=check_services))
+
+
+@mcp.tool()
+def switch_render_engine(engine: str = "show", mode: str = "", project_dir: str = "") -> str:
+    """Show or switch active render engine (auto | threejs | fast_canvas | remotion) and optional mode globally or per project."""
+    pdir = Path(project_dir) if project_dir else None
+    chosen_engine = None if engine in ("", "show") else engine
+    chosen_mode = mode or None
+    if chosen_engine is None and chosen_mode is None:
+        return _j(resolve_execution_plan(project_dir=pdir))
+    return _j(save_execution_config(render_engine=chosen_engine, mode=chosen_mode, project_dir=pdir))
 
 
 @mcp.tool()
@@ -275,21 +286,21 @@ def validate_project(project_path: str) -> str:
 
 
 @mcp.tool()
-def render_scene(project_path: str, out_dir: str, quality: str = "preview", aspect: str = "16:9") -> str:
-    """Render scene/project chunks via Remotion + FFmpeg."""
-    return _j(render_project(Path(project_path), Path(out_dir), quality=quality, aspect=aspect))
+def render_scene(project_path: str, out_dir: str, quality: str = "preview", aspect: str = "16:9", engine: str = "") -> str:
+    """Render scene/project chunks via Three.js, Fast Canvas, or Remotion + FFmpeg."""
+    return _j(render_project(Path(project_path), Path(out_dir), quality=quality, aspect=aspect, cli_engine=engine or None))
 
 
 @mcp.tool()
-def render_full_movie(project_path: str, out_dir: str, quality: str = "hd", aspect: str = "9:16", mode: str | None = None, from_resolved: bool = False) -> str:
+def render_full_movie(project_path: str, out_dir: str, quality: str = "hd", aspect: str = "9:16", mode: str | None = None, from_resolved: bool = False, engine: str = "") -> str:
     """Render all scenes/chunks in project.json (or edited project.resolved.json) to MP4 + SRT."""
-    return _j(render_project(Path(project_path), Path(out_dir), quality=quality, aspect=aspect, cli_mode=mode, from_resolved=from_resolved))
+    return _j(render_project(Path(project_path), Path(out_dir), quality=quality, aspect=aspect, cli_mode=mode, from_resolved=from_resolved, cli_engine=engine or None))
 
 
 @mcp.tool()
-def export_video(project_path: str, out_dir: str, quality: str = "4k", aspect: str = "16:9", from_resolved: bool = True) -> str:
+def export_video(project_path: str, out_dir: str, quality: str = "4k", aspect: str = "16:9", from_resolved: bool = True, engine: str = "") -> str:
     """Export final MP4 + SRT preserving NLE edits."""
-    return _j(render_project(Path(project_path), Path(out_dir), quality=quality, aspect=aspect, from_resolved=from_resolved))
+    return _j(render_project(Path(project_path), Path(out_dir), quality=quality, aspect=aspect, from_resolved=from_resolved, cli_engine=engine or None))
 
 
 @mcp.tool()

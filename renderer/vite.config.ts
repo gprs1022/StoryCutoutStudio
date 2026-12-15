@@ -6,5 +6,11 @@ export default defineConfig({
   build: {
     outDir: 'dist-editor',
     emptyOutDir: true,
+    rollupOptions: {
+      input: {
+        main: 'index.html',
+        fast_stage: 'fast_stage.html',
+      },
+    },
   },
 });

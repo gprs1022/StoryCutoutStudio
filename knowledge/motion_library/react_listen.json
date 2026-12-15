@@ -1,0 +1,36 @@
+{
+  "id": "react_listen",
+  "loop": true,
+  "duration": 2.2,
+  "poseState": "stand",
+  "keyframes": [
+    {
+      "t": 0.0,
+      "bones": {
+        "head": 0,
+        "upper_torso": 0
+      }
+    },
+    {
+      "t": 0.9,
+      "bones": {
+        "head": 5,
+        "upper_torso": 1
+      }
+    },
+    {
+      "t": 1.5,
+      "bones": {
+        "head": -3,
+        "upper_torso": 0
+      }
+    },
+    {
+      "t": 2.2,
+      "bones": {
+        "head": 0,
+        "upper_torso": 0
+      }
+    }
+  ]
+}

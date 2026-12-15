@@ -191,6 +191,30 @@ try {
   });
   assert.equal(travStatus, 404);
 
+  // 5. GET & POST /api/engine scoped to temporary test project
+  const engGet = await fetch(`${baseUrl}/api/engine`);
+  assert.equal(engGet.status, 200);
+  const engData = await engGet.json();
+  assert.equal(engData.ok, true);
+
+  const engPost = await fetch(`${baseUrl}/api/engine`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ engine: 'fast_canvas', scope: 'project' }),
+  });
+  assert.equal(engPost.status, 200);
+  const engSwitched = await engPost.json();
+  assert.equal(engSwitched.ok, true);
+  assert.equal(engSwitched.activeEngine, 'fast_canvas');
+  assert.equal(engSwitched.scope, 'project');
+
+  const engBad = await fetch(`${baseUrl}/api/engine`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ engine: 'invalid_engine', scope: 'project' }),
+  });
+  assert.equal(engBad.status, 400);
+
   console.log('ALL editor_server.mjs integration tests PASSED');
 } finally {
   child.kill('SIGTERM');

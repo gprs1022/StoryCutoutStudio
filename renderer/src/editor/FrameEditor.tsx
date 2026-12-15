@@ -36,6 +36,8 @@ export const FrameEditor: React.FC = () => {
   const [activeTab, setActiveTab] = useState<InspectorTab>('scene');
   const [timelineZoom, setTimelineZoom] = useState(1);
   const [exportQuality, setExportQuality] = useState<QualityPreset>('hd');
+  const [renderEngine, setRenderEngine] = useState<'auto' | 'threejs' | 'fast_canvas' | 'remotion'>('auto');
+  const [activeEngineLabel, setActiveEngineLabel] = useState<string>('');
   const [isExporting, setIsExporting] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
   const [storyDraft, setStoryDraft] = useState('');
@@ -61,6 +63,16 @@ export const FrameEditor: React.FC = () => {
         setSelectedChar(firstChar);
       })
       .catch((err) => setStatus(`Error: ${err.message}`));
+
+    fetch('/api/engine')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((eng) => {
+        if (eng && eng.ok) {
+          setRenderEngine((eng.requestedEngine || 'auto') as 'auto' | 'threejs' | 'fast_canvas' | 'remotion');
+          setActiveEngineLabel(eng.activeEngine || '');
+        }
+      })
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -295,17 +307,37 @@ export const FrameEditor: React.FC = () => {
     }
   };
 
+  const switchEngine = async (nextEngine: 'auto' | 'threejs' | 'fast_canvas' | 'remotion') => {
+    setRenderEngine(nextEngine);
+    try {
+      const res = await fetch('/api/engine', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ engine: nextEngine }),
+      });
+      const data = await res.json();
+      if (res.ok && data.ok) {
+        setActiveEngineLabel(data.activeEngine || nextEngine);
+        setStatus(`Render engine set to ${data.requestedEngine} (active: ${data.activeEngine})`);
+      } else {
+        setStatus(`Engine switch failed: ${data.error || res.statusText}`);
+      }
+    } catch (err) {
+      setStatus(`Engine switch failed: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  };
+
   const exportVideo = async () => {
     if (isExporting) return;
     const saved = await saveProject();
     if (!saved) return;
     setIsExporting(true);
-    setStatus(`Exporting ${exportQuality.toUpperCase()}...`);
+    setStatus(`Exporting ${exportQuality.toUpperCase()} (${renderEngine})...`);
     try {
       const res = await fetch('/api/export', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ quality: exportQuality, aspect: project.aspect }),
+        body: JSON.stringify({ quality: exportQuality, aspect: project.aspect, engine: renderEngine }),
       });
       const data = await res.json();
       if (data.cancelled) {
@@ -346,6 +378,7 @@ export const FrameEditor: React.FC = () => {
           mode: project.mode || 'automatic',
           quality: exportQuality,
           aspect: project.aspect,
+          engine: renderEngine,
         }),
       });
       const data = await res.json();
@@ -450,6 +483,17 @@ export const FrameEditor: React.FC = () => {
             <option value="hd">Full HD 1080p</option>
             <option value="4k">4K Ultra 2160p</option>
             <option value="8k">8K Master</option>
+          </select>
+          <select
+            title={`Render Engine${activeEngineLabel ? ` (resolved: ${activeEngineLabel})` : ''}`}
+            value={renderEngine}
+            onChange={(e) => switchEngine(e.target.value as 'auto' | 'threejs' | 'fast_canvas' | 'remotion')}
+            style={selectStyle}
+          >
+            <option value="auto">Engine: Auto</option>
+            <option value="threejs">Engine: Three.js</option>
+            <option value="fast_canvas">Engine: Fast Canvas</option>
+            <option value="remotion">Engine: Remotion</option>
           </select>
           <button onClick={saveProject} style={btnSecondary} disabled={isExporting}>
             Save

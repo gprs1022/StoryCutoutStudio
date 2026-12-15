@@ -1,0 +1,39 @@
+{
+  "id": "lift_pole",
+  "loop": false,
+  "duration": 1.2,
+  "poseState": "stand",
+  "keyframes": [
+    {
+      "t": 0.0,
+      "bones": {
+        "upper_torso": 16,
+        "upper_arm_left": -42,
+        "forearm_left": -45,
+        "upper_arm_right": -48,
+        "forearm_right": -40
+      }
+    },
+    {
+      "t": 0.65,
+      "bones": {
+        "upper_torso": -4,
+        "upper_arm_left": -96,
+        "forearm_left": -24,
+        "upper_arm_right": -102,
+        "forearm_right": -20,
+        "head": -6
+      }
+    },
+    {
+      "t": 1.2,
+      "bones": {
+        "upper_torso": 2,
+        "upper_arm_left": -84,
+        "forearm_left": -32,
+        "upper_arm_right": -90,
+        "forearm_right": -28
+      }
+    }
+  ]
+}

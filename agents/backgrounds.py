@@ -10,30 +10,35 @@ def extract_locations_from_story(story_text: str) -> list[dict]:
     low = story_text.lower()
     detected: list[dict] = []
     candidates = [
-        ("forest", ("forest", "jungle", "jangal", "ped", "banyan", "peepal", "trees")),
-        ("village", ("village", "gaon", "street", "gali", "hut", "ghar", "courtyard")),
-        ("pond", ("pond", "river", "nadi", "talab", "lake", "water", "ghat")),
-        ("waterfall", ("waterfall", "jharna")),
-        ("temple", ("temple", "mandir", "ashram", "palace", "mahal")),
-        ("haunted", ("haunted", "bhoot", "haveli", "abandoned", "grave", "shamshan")),
-        ("interior", ("room", "kamra", "kitchen", "bed", "suhaag", "bedroom", "indoor")),
-        ("field", ("field", "khet", "farm", "crop", "dry")),
+        ("haunted", ("haunted", "bhoot", "haveli", "abandoned", "grave", "shamshan", "हवेली", "भूत", "आत्मा", "खंडहर")),
+        ("interior", ("room", "kamra", "kitchen", "bed", "suhaag", "bedroom", "indoor", "कमरा", "कमरे", "चूल्हा", "चारपाई", "अंदरूनी", "गलियारा", "हॉल")),
+        ("forest", ("forest", "jungle", "jangal", "ped", "banyan", "peepal", "trees", "जंगल", "पेड़", "बरगद", "पीपल", "झाड़ियाँ", "पगडंडी")),
+        ("village", ("village", "gaon", "street", "gali", "hut", "ghar", "courtyard", "गाँव", "रास्ता", "चौपाल", "मकान", "घर")),
+        ("pond", ("pond", "river", "nadi", "talab", "lake", "water", "ghat", "तालाब", "नदी", "घाट")),
+        ("waterfall", ("waterfall", "jharna", "झरना")),
+        ("temple", ("temple", "mandir", "ashram", "palace", "mahal", "मंदिर", "आश्रम", "महल")),
+        ("field", ("field", "khet", "farm", "crop", "dry", "खेत")),
     ]
     for loc_id, words in candidates:
         if any(w in low for w in words):
             detected.append({"id": loc_id, "kind": loc_id})
+    has_explicit_kind = bool(detected)
     if not detected:
         detected.append({"id": "village", "kind": "village"})
 
-    time_of_day = "night" if any(w in low for w in ("night", "raat", "moon", "chand", "andhera")) else (
-        "evening" if any(w in low for w in ("evening", "shaam", "sunset")) else "day"
+    time_of_day = (
+        "dawn" if any(w in low for w in ("dawn", "subah", "सुबह", "सूर्योदय", "उगता सूरज", "भोर")) else
+        "night" if any(w in low for w in ("night", "raat", "moon", "chand", "andhera", "रात", "अंधेरा", "चाँदनी", "आधी रात")) else
+        "evening" if any(w in low for w in ("evening", "shaam", "sunset", "शाम", "डूबता सूरज")) else
+        "day"
     )
-    weather = "rain" if any(w in low for w in ("rain", "baarish", "storm", "toofan")) else (
-        "fog" if any(w in low for w in ("fog", "kohra", "mist")) else "clear"
+    weather = "rain" if any(w in low for w in ("rain", "baarish", "storm", "toofan", "बारिश", "तूफान")) else (
+        "fog" if any(w in low for w in ("fog", "kohra", "mist", "कोहरा", "धुंध")) else "clear"
     )
     for loc in detected:
         loc["timeOfDay"] = time_of_day
         loc["weather"] = weather
+        loc["explicit"] = has_explicit_kind
     return detected
 
 

@@ -6,9 +6,35 @@ from typing import Any
 
 from hardware import probe_system, storycutout_home
 
+VALID_RENDER_ENGINES = ("auto", "threejs", "fast_canvas", "remotion")
+VALID_EXECUTION_MODES = ("auto", "local_cpu", "local_gpu", "remote_mcp")
+QUALITY_ALIASES = {
+    "preview": "preview",
+    "360p": "preview",
+    "720p": "preview",
+    "hd": "hd",
+    "1080p": "hd",
+    "fhd": "hd",
+    "4k": "4k",
+    "2160p": "4k",
+    "uhd": "4k",
+    "8k": "8k",
+    "4320p": "8k",
+}
+
+
+def normalize_quality(value: str | None) -> str | None:
+    if value is None:
+        return None
+    norm = QUALITY_ALIASES.get(str(value).strip().lower())
+    if not norm:
+        raise ValueError(f"Unsupported quality preset: {value}")
+    return norm
+
 DEFAULT_CONFIG: dict[str, Any] = {
     "execution": {
         "mode": "auto",
+        "render_engine": "auto",
         "prefer_local": True,
         "allow_remote": True,
         "require_approval_for_paid_jobs": True,
@@ -170,6 +196,7 @@ def resolve_execution_plan(
     cli_concurrency: int | None = None,
     no_gpu: bool = False,
     hardware_info: dict[str, Any] | None = None,
+    cli_engine: str | None = None,
 ) -> dict[str, Any]:
     """Combine config.yaml, CLI flags, and live hardware probe into concrete runtime settings."""
     cfg = load_config(project_dir)
@@ -220,9 +247,16 @@ def resolve_execution_plan(
     else:
         remotion_gl = "swangle" if os.name == "nt" else "swiftshader"
 
+    cfg_engine = cli_engine or str(cfg["execution"].get("render_engine", "auto"))
+    if cfg_engine == "auto":
+        render_engine = "threejs" if gpu_active else "fast_canvas"
+    else:
+        render_engine = cfg_engine
+
     return {
         "configured_mode": configured_mode,
         "active_mode": active_mode,
+        "render_engine": render_engine,
         "gpu_active": gpu_active,
         "low_vram": low_vram,
         "working_resolution": str(cfg["local_gpu"].get("working_resolution", "480p")),
@@ -233,4 +267,85 @@ def resolve_execution_plan(
         "fallback": cfg["fallback"],
         "output": cfg["output"],
         "hardware": hw,
+    }
+
+
+def _dump_yaml_fallback(data: dict[str, Any], indent: int = 0) -> str:
+    lines: list[str] = []
+    prefix = "  " * indent
+    for key, val in data.items():
+        if isinstance(val, dict):
+            lines.append(f"{prefix}{key}:")
+            lines.append(_dump_yaml_fallback(val, indent + 1))
+        elif isinstance(val, list):
+            lines.append(f"{prefix}{key}:")
+            for item in val:
+                lines.append(f"{prefix}  - {item}")
+        elif isinstance(val, bool):
+            lines.append(f"{prefix}{key}: {'true' if val else 'false'}")
+        elif val is None:
+            lines.append(f"{prefix}{key}: null")
+        else:
+            lines.append(f"{prefix}{key}: {val}")
+    return "\n".join(lines)
+
+
+def save_execution_config(
+    render_engine: str | None = None,
+    mode: str | None = None,
+    project_dir: Path | None = None,
+) -> dict[str, Any]:
+    """Persist execution.render_engine and/or execution.mode globally or per-project."""
+    if render_engine is not None and render_engine not in VALID_RENDER_ENGINES:
+        raise ValueError(f"Unsupported render_engine '{render_engine}'. Choose one of: {', '.join(VALID_RENDER_ENGINES)}")
+    if mode is not None and mode not in VALID_EXECUTION_MODES:
+        raise ValueError(f"Unsupported mode '{mode}'. Choose one of: {', '.join(VALID_EXECUTION_MODES)}")
+
+    repo_cfg = Path(__file__).resolve().parents[1] / "config.yaml"
+    if project_dir is not None:
+        pdir = Path(project_dir)
+        if pdir.is_file():
+            pdir = pdir.parent
+        target = pdir / "storycutout.config.yaml"
+        scope = "project"
+    else:
+        pdir = None
+        target = storycutout_home() / "config.yaml"
+        scope = "global"
+
+    if target.is_file():
+        current = _parse_simple_yaml(target.read_text(encoding="utf-8-sig"))
+    elif scope == "global" and repo_cfg.is_file():
+        current = _parse_simple_yaml(repo_cfg.read_text(encoding="utf-8-sig"))
+    else:
+        current = {}
+
+    exec_block = current.get("execution") if isinstance(current.get("execution"), dict) else {}
+    if render_engine is not None:
+        exec_block["render_engine"] = render_engine
+    if mode is not None:
+        exec_block["mode"] = mode
+    current["execution"] = exec_block
+
+    target.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        import yaml  # type: ignore
+
+        dumped = yaml.safe_dump(current, sort_keys=False, allow_unicode=True)
+    except ImportError:
+        dumped = _dump_yaml_fallback(current) + "\n"
+    target.write_text(dumped, encoding="utf-8")
+
+    plan = resolve_execution_plan(project_dir=pdir)
+    return {
+        "ok": True,
+        "scope": scope,
+        "configPath": str(target),
+        "configuredEngine": plan["render_engine"] if exec_block.get("render_engine") in (None, "auto") else exec_block.get("render_engine"),
+        "requestedEngine": exec_block.get("render_engine", "auto"),
+        "requestedMode": exec_block.get("mode", "auto"),
+        "activeEngine": plan["render_engine"],
+        "activeMode": plan["active_mode"],
+        "ffmpegEncoder": plan["ffmpeg_encoder"],
+        "gpuActive": plan["gpu_active"],
     }

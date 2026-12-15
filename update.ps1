@@ -44,7 +44,7 @@ foreach ($sub in @("src", "public")) {
     $stale = Join-Path $RendererDir $sub
     if (Test-Path $stale) { Remove-Item $stale -Recurse -Force }
 }
-Copy-Item (Join-Path $RepoDir "renderer\package.json"),(Join-Path $RepoDir "renderer\tsconfig.json"),(Join-Path $RepoDir "renderer\remotion.config.ts"),(Join-Path $RepoDir "renderer\index.html"),(Join-Path $RepoDir "renderer\vite.config.ts") $RendererDir -Force
+Copy-Item (Join-Path $RepoDir "renderer\package.json"),(Join-Path $RepoDir "renderer\tsconfig.json"),(Join-Path $RepoDir "renderer\remotion.config.ts"),(Join-Path $RepoDir "renderer\index.html"),(Join-Path $RepoDir "renderer\fast_stage.html"),(Join-Path $RepoDir "renderer\vite.config.ts") $RendererDir -Force
 Copy-Item (Join-Path $RepoDir "renderer\src") (Join-Path $RendererDir "src") -Recurse -Force
 Copy-Item (Join-Path $RepoDir "renderer\public") (Join-Path $RendererDir "public") -Recurse -Force
 Push-Location $RendererDir

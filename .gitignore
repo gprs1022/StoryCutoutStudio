@@ -6,7 +6,11 @@ renders/
 out/
 renderer/out/
 renderer/public/_qa*/
+renderer/public/_job_*/
+renderer/public/_tmp*/
 renderer/public/assets/
+.revisions/
+tmp*/
 .cache/
 cache/
 logs/
@@ -19,6 +23,8 @@ knowledge/character_references/*/extracted/
 knowledge/character_references/*/symbols/
 knowledge/character_references/*/reference_profile.json
 *.mp4
+*.webm
+*.avi
 *.wav
 *.srt
 *.log

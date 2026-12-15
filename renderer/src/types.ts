@@ -4,7 +4,7 @@ export type ProductionMode = 'automatic' | 'director';
 export type StylePresetId = 'tholu-mythological' | 'indian-2d-katha' | 'vector-suspense';
 export type JointStyle = 'seamless' | 'ink_seam' | 'tholu_rivet';
 export type ViewId = 'front' | 'three_quarter_front' | 'side_left' | 'side_right' | 'three_quarter_back' | 'back';
-export type PoseState = 'stand' | 'walk' | 'run' | 'sit' | 'lie' | 'peek' | 'submerged_water';
+export type PoseState = 'stand' | 'walk' | 'run' | 'sit' | 'lie' | 'climb' | 'peek' | 'submerged_water';
 
 export type MouthShape = 'auto' | 'rest' | 'closed' | 'wide' | 'round' | 'open' | 'A' | 'E' | 'I' | 'O' | 'U' | 'MBP' | 'FV' | 'L';
 export type PoseMood =
@@ -99,6 +99,8 @@ export interface CharacterConfig {
   rigData?: RigData;
   jointStyle?: JointStyle;
   sprite?: string;
+  visible?: boolean;
+  role?: string;
   mouth?: [number, number];
   colors?: {
     skin?: string;
@@ -151,6 +153,7 @@ export interface CharacterPlacement {
   viewId?: ViewId;
   boneRotations?: Record<string, number>;
   propId?: string;
+  ridePropId?: string;
 }
 
 export interface KeyframePose {
@@ -164,7 +167,40 @@ export interface KeyframePose {
   eyeGazeX?: number;
   eyeGazeY?: number;
   blink?: boolean;
+  ridePropId?: string;
   boneRotations?: Record<string, number>;
+}
+
+export interface PropKeyframe {
+  time: number;
+  x?: number;
+  y?: number;
+  rotation?: number;
+  scale?: number;
+  visible?: boolean;
+}
+
+export interface SceneProp {
+  id: string;
+  kind?: string;
+  assetSvg?: string;
+  assetPng?: string;
+  width?: number;
+  height?: number;
+  x?: number;
+  y?: number;
+  rotation?: number;
+  scale?: number;
+  layer?: 'behind' | 'front';
+  visible?: boolean;
+  attachTo?: {
+    charId: string;
+    boneId: string;
+    offsetX?: number;
+    offsetY?: number;
+    inheritRotation?: boolean;
+  };
+  keyframes?: PropKeyframe[];
 }
 
 export interface MouthOverride {
@@ -252,6 +288,7 @@ export interface SceneData {
   };
   cast?: string[];
   placements?: Record<string, CharacterPlacement>;
+  props?: SceneProp[];
   keyframes?: KeyframePose[];
   segments: DialogueSegment[];
   envelope: number[];

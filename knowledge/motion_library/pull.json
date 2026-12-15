@@ -1,0 +1,50 @@
+{
+  "id": "pull",
+  "loop": true,
+  "duration": 1.0,
+  "poseState": "stand",
+  "keyframes": [
+    {
+      "t": 0.0,
+      "bones": {
+        "upper_torso": 10,
+        "thigh_left": -34,
+        "lower_leg_left": 40,
+        "thigh_right": -34,
+        "lower_leg_right": 40,
+        "upper_arm_left": -74,
+        "forearm_left": -24,
+        "upper_arm_right": -78,
+        "forearm_right": -22
+      }
+    },
+    {
+      "t": 0.5,
+      "bones": {
+        "upper_torso": -18,
+        "thigh_left": -28,
+        "lower_leg_left": 34,
+        "thigh_right": -28,
+        "lower_leg_right": 34,
+        "upper_arm_left": -38,
+        "forearm_left": -86,
+        "upper_arm_right": -40,
+        "forearm_right": -88
+      }
+    },
+    {
+      "t": 1.0,
+      "bones": {
+        "upper_torso": 10,
+        "thigh_left": -34,
+        "lower_leg_left": 40,
+        "thigh_right": -34,
+        "lower_leg_right": 40,
+        "upper_arm_left": -74,
+        "forearm_left": -24,
+        "upper_arm_right": -78,
+        "forearm_right": -22
+      }
+    }
+  ]
+}

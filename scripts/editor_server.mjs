@@ -27,6 +27,7 @@ const VALID_ASPECTS = new Set(['9:16', '16:9', '1:1']);
 const VALID_QUALITIES = new Set(['preview', 'hd', '4k', '8k']);
 const VALID_MODES = new Set(['automatic', 'director']);
 const VALID_PRESETS = new Set(['tholu-mythological', 'indian-2d-katha', 'vector-suspense']);
+const VALID_ENGINES = new Set(['auto', 'threejs', 'fast_canvas', 'remotion']);
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -182,6 +183,53 @@ function spawnPython(pyArgs) {
 const server = http.createServer(async (req, res) => {
   const urlPath = (req.url || '/').split('?')[0];
 
+  if (urlPath === '/api/engine' && req.method === 'GET') {
+    const child = spawnPython([studioPy, 'engine', 'show', '--project', projectPath]);
+    let stdout = '';
+    child.stdout.on('data', (d) => (stdout += d.toString()));
+    child.on('error', (err) => sendJson(res, 500, { ok: false, error: String(err) }));
+    child.on('close', () => {
+      try {
+        return sendJson(res, 200, JSON.parse(stdout));
+      } catch {
+        return sendJson(res, 500, { ok: false, error: 'Failed to inspect engine configuration' });
+      }
+    });
+    return;
+  }
+
+  if (urlPath === '/api/engine' && req.method === 'POST') {
+    try {
+      const body = await readBody(req, 64 * 1024);
+      const parsed = JSON.parse(body || '{}');
+      const engine = parsed.engine ? String(parsed.engine) : 'show';
+      if (engine !== 'show' && !VALID_ENGINES.has(engine)) {
+        return sendJson(res, 400, { ok: false, error: `Invalid engine: ${engine}` });
+      }
+      const cliArgs = [studioPy, 'engine', engine];
+      if (parsed.scope === 'project') {
+        cliArgs.push('--project', projectPath);
+      }
+      const child = spawnPython(cliArgs);
+      let stdout = '';
+      let stderr = '';
+      child.stdout.on('data', (d) => (stdout += d.toString()));
+      child.stderr.on('data', (d) => (stderr += d.toString()));
+      child.on('error', (err) => sendJson(res, 500, { ok: false, error: String(err) }));
+      child.on('close', (code) => {
+        if (code !== 0) return sendJson(res, 500, { ok: false, error: stderr || stdout || `Exited ${code}` });
+        try {
+          return sendJson(res, 200, JSON.parse(stdout));
+        } catch {
+          return sendJson(res, 500, { ok: false, error: 'Failed to parse engine switch response' });
+        }
+      });
+    } catch (err) {
+      return sendJson(res, 400, { ok: false, error: String(err) });
+    }
+    return;
+  }
+
   if (urlPath === '/api/hardware' && req.method === 'GET') {
     const hwScript = path.resolve(path.dirname(studioPy), 'hardware.py');
     const child = spawnPython([hwScript]);
@@ -211,13 +259,14 @@ const server = http.createServer(async (req, res) => {
       const mode = VALID_MODES.has(parsed.mode) ? parsed.mode : 'automatic';
       const quality = VALID_QUALITIES.has(parsed.quality) ? parsed.quality : 'hd';
       const aspect = VALID_ASPECTS.has(parsed.aspect) ? parsed.aspect : '16:9';
+      const engine = VALID_ENGINES.has(parsed.engine) ? parsed.engine : 'auto';
       const name = `${String(parsed.title || 'generated-story').replace(/[^a-zA-Z0-9_-]+/g, '-')}-${Date.now()}`;
 
       const storyFile = path.join(outDir, 'input_story.txt');
       fs.mkdirSync(outDir, { recursive: true });
       fs.writeFileSync(storyFile, storyText, 'utf-8');
 
-      const genArgs = [studioPy, 'create', '--story', storyFile, '--name', name, '--style', stylePreset, '--mode', mode, '--output-resolution', quality, '--aspect', aspect, '--render'];
+      const genArgs = [studioPy, 'create', '--story', storyFile, '--name', name, '--style', stylePreset, '--mode', mode, '--output-resolution', quality, '--aspect', aspect, '--engine', engine, '--render'];
       const child = spawnPython(genArgs);
       activeExportChild = child;
       activeExportCancelled = false;
@@ -310,12 +359,18 @@ const server = http.createServer(async (req, res) => {
       const parsed = JSON.parse(body || '{}');
       const quality = parsed.quality || 'hd';
       const aspect = parsed.aspect || '9:16';
+      const engine = parsed.engine;
       if (!VALID_QUALITIES.has(quality) || !VALID_ASPECTS.has(aspect)) {
         return sendJson(res, 400, { ok: false, error: 'Invalid quality or aspect ratio' });
       }
+      if (engine && !VALID_ENGINES.has(engine)) {
+        return sendJson(res, 400, { ok: false, error: 'Invalid render engine' });
+      }
 
       activeExportCancelled = false;
-      const child = spawnPython([studioPy, 'render', projectPath, '--out', outDir, '--quality', quality, '--aspect', aspect, '--from-resolved']);
+      const exportArgs = [studioPy, 'render', projectPath, '--out', outDir, '--quality', quality, '--aspect', aspect, '--from-resolved'];
+      if (engine) exportArgs.push('--engine', engine);
+      const child = spawnPython(exportArgs);
       activeExportChild = child;
 
       let stdout = '';

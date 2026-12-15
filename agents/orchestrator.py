@@ -22,6 +22,7 @@ import fla_importer
 import knowledge
 import project_store
 from providers.alignment.viseme_aligner import align_dialogue_line
+from providers.vector.props import materialize_props
 import rigging
 
 DAG_TASKS = [
@@ -99,6 +100,7 @@ class ProductionOrchestrator:
         aspect: str = "16:9",
         mode: str = "automatic",
         fps: int = 30,
+        engine: str | None = None,
     ) -> dict:
         self.state["cancelled"] = False
         self.state["status"] = "running"
@@ -115,7 +117,8 @@ class ProductionOrchestrator:
             "aspect": aspect,
             "mode": mode,
             "fps": fps,
-            "plan": resolve_execution_plan(project_dir=self.project_dir),
+            "engine": engine,
+            "plan": resolve_execution_plan(project_dir=self.project_dir, cli_engine=engine),
         }
 
         # Load any persisted intermediate artifacts on resume
@@ -248,6 +251,14 @@ class ProductionOrchestrator:
                     locs[loc["id"]] = meta
                 ctx["locations"] = locs
                 self.state["artifacts"]["locations"] = locs
+            elif task_name == "prop_generation":
+                prop_kinds = list(ctx["screenplay"].get("props") or [])
+                if prop_kinds:
+                    props_meta = materialize_props(prop_kinds, self.project_dir / "05_props")
+                else:
+                    props_meta = {}
+                ctx["props"] = props_meta
+                self.state["artifacts"]["props"] = props_meta
 
         elif task_name == "storyboard":
             sb_path = self.project_dir / "06_storyboard" / "storyboard.json"
@@ -279,7 +290,8 @@ class ProductionOrchestrator:
         elif task_name in ("character_animation", "facial_animation", "cinematography", "environmental_effects", "sound_design", "timeline_building"):
             if task_name == "timeline_building":
                 sp = ctx["screenplay"]
-                locs = ctx.get("locations", {})
+                locs = ctx.get("locations") or self.state.get("artifacts", {}).get("locations", {})
+                props_catalog = ctx.get("props") or self.state.get("artifacts", {}).get("props", {})
                 characters = {}
                 for ch in sp["characters"]:
                     cid = ch["id"]
@@ -304,6 +316,19 @@ class ProductionOrchestrator:
                         "rigPath": rig_rel,
                         "rigData": rig_json,
                         "jointStyle": ch["jointStyle"],
+                        "visible": cid != "mystery_voice",
+                        "role": ch.get("role", "villager"),
+                    }
+
+                if sp.get("hasNarrator") and "narrator" not in characters:
+                    characters["narrator"] = {
+                        "id": "narrator",
+                        "name": "कथावाचक",
+                        "voice": "kokoro:hm_omega",
+                        "pitch": -1.5,
+                        "speed": 0.94,
+                        "visible": False,
+                        "role": "narrator",
                     }
 
                 scenes = []
@@ -311,20 +336,83 @@ class ProductionOrchestrator:
                     sid = sc["sceneId"]
                     loc_meta = locs.get(sc["locationId"], {})
                     dur = round(sum(float(sh.get("estimatedDuration", 2.5)) + 0.3 for sh in sc["shots"]) + 0.8, 3)
-                    cast = sc.get("cast") or list(characters.keys())
+                    cast = [c for c in (sc.get("cast") or list(characters.keys())) if c not in {"narrator", "mystery_voice"}]
+                    first_motion = (sc["shots"][0].get("motion") if sc.get("shots") else None) or "idle"
+                    first_pose_state = (sc["shots"][0].get("poseState") if sc.get("shots") else None) or "stand"
+                    has_boat = "boat" in (sc.get("props") or [])
+                    boat_riders = {sh.get("actor") for sh in sc.get("shots", []) if sh.get("inBoat") and sh.get("actor")}
+
                     placements = {}
                     for idx, cid in enumerate(cast):
                         x_pos = 0.5 if len(cast) == 1 else 0.28 + idx * 0.44 / (len(cast) - 1)
+                        in_boat_char = has_boat and (cid in boat_riders or (not boat_riders and idx > 0))
+                        p_state = "sit" if (in_boat_char or (idx == 0 and first_pose_state == "sit")) else (
+                            "walk" if first_motion == "walk" else "stand"
+                        )
                         placements[cid] = {
                             "fromX": x_pos,
-                            "fromY": 0.48,
+                            "fromY": 0.62 if in_boat_char else 0.58,
                             "x": x_pos,
-                            "y": 0.48,
+                            "y": 0.62 if in_boat_char else 0.58,
                             "facing": "right" if idx == 0 else "left",
-                            "scale": 1.65,
+                            "scale": 1.38,
                             "pose": "idle",
-                            "poseState": "stand",
+                            "poseState": p_state,
+                            **({"ridePropId": "boat"} if in_boat_char else {}),
                         }
+
+                    scene_props = []
+                    for pk in sc.get("props") or []:
+                        p_meta = props_catalog.get(pk)
+                        if not p_meta:
+                            continue
+                        prop_entry = {
+                            "id": pk,
+                            "kind": pk,
+                            "assetSvg": p_meta["assetSvg"],
+                            "width": p_meta["width"],
+                            "height": p_meta["height"],
+                            "scale": 1.25,
+                        }
+                        if pk == "boat":
+                            rider_id = next((c for c in cast if placements[c].get("ridePropId") == "boat"), cast[-1] if cast else None)
+                            boat_x = placements[rider_id]["x"] if rider_id and rider_id in placements else 0.68
+                            prop_entry.update({
+                                "x": boat_x,
+                                "y": 0.81,
+                                "layer": "front",
+                                "keyframes": [
+                                    {"time": 0.0, "x": boat_x, "y": 0.81},
+                                    {"time": round(dur * 0.6, 3), "x": max(0.45, boat_x - 0.14), "y": 0.81},
+                                    {"time": round(dur, 3), "x": max(0.42, boat_x - 0.16), "y": 0.81},
+                                ],
+                            })
+                        elif pk in {"lantern", "bamboo", "rope", "oar"}:
+                            rider_id = next((c for c in cast if placements[c].get("ridePropId") == "boat"), cast[-1] if len(cast) > 1 else cast[0])
+                            other_id = next((c for c in cast if c != rider_id), cast[0])
+                            host_id = rider_id if pk in {"lantern", "oar"} else other_id
+                            prop_entry.update({
+                                "layer": "front",
+                                "attachTo": {
+                                    "charId": host_id,
+                                    "boneId": "hand_right",
+                                    "offsetX": 14 if pk != "bamboo" else 28,
+                                    "offsetY": 16,
+                                    "inheritRotation": pk in {"bamboo", "oar", "rope"},
+                                },
+                            })
+                        elif pk == "glowing_stone":
+                            prop_entry.update({
+                                "x": 0.44,
+                                "y": 0.82,
+                                "layer": "behind",
+                                "keyframes": [
+                                    {"time": 0.0, "scale": 1.0},
+                                    {"time": round(dur * 0.5, 3), "scale": 1.25},
+                                    {"time": round(dur, 3), "scale": 1.0},
+                                ],
+                            })
+                        scene_props.append(prop_entry)
 
                     segments = []
                     lines = []
@@ -333,17 +421,19 @@ class ProductionOrchestrator:
                         sh_dur = float(sh.get("estimatedDuration", 2.5))
                         sh_start = float(sh.get("start", 0.35))
                         al = lips_for_scene.get(sh["shotId"], {})
+                        sp_id = sh["who"]
+                        sp_name = characters.get(sp_id, {}).get("name", "कथावाचक")
                         segments.append({
                             "id": sh["shotId"],
-                            "who": sh["who"],
-                            "displayName": characters[sh["who"]]["name"],
+                            "who": sp_id,
+                            "displayName": sp_name,
                             "text": sh["dialogue"],
                             "start": sh_start,
                             "end": round(sh_start + sh_dur, 3),
-                            "visemes": al.get("visemes", []),
+                            "visemes": [] if sp_id == "narrator" else al.get("visemes", []),
                             "wordTimings": al.get("wordTimings", []),
                         })
-                        lines.append({"id": sh["shotId"], "who": sh["who"], "text": sh["dialogue"]})
+                        lines.append({"id": sh["shotId"], "who": sp_id, "text": sh["dialogue"]})
 
                     def _rel(p_str: str | None) -> str | None:
                         if not p_str:
@@ -370,6 +460,7 @@ class ProductionOrchestrator:
                         "cast": cast,
                         "characterRoles": {ch["id"]: ch["role"] for ch in sp["characters"]},
                         "placements": placements,
+                        "props": scene_props,
                         "lines": lines,
                         "segments": segments,
                         "envelope": [0.3] * max(1, round(dur * ctx["fps"])),
@@ -414,6 +505,7 @@ class ProductionOrchestrator:
                     self.project_dir / "14_final_export",
                     quality=ctx["quality"],
                     aspect=ctx["aspect"],
+                    cli_engine=ctx.get("engine"),
                 )
                 self.state["artifacts"]["finalExport"] = res
                 self.state["artifacts"]["renderSettings"] = {"quality": ctx["quality"], "aspect": ctx["aspect"]}

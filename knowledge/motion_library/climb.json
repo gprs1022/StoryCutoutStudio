@@ -1,0 +1,50 @@
+{
+  "id": "climb",
+  "loop": true,
+  "duration": 1.0,
+  "poseState": "climb",
+  "keyframes": [
+    {
+      "t": 0.0,
+      "bones": {
+        "upper_torso": 10,
+        "thigh_left": -48,
+        "lower_leg_left": 56,
+        "thigh_right": 8,
+        "lower_leg_right": 14,
+        "upper_arm_left": -35,
+        "forearm_left": -32,
+        "upper_arm_right": 14,
+        "forearm_right": -25
+      }
+    },
+    {
+      "t": 0.5,
+      "bones": {
+        "upper_torso": 10,
+        "thigh_left": 8,
+        "lower_leg_left": 14,
+        "thigh_right": -48,
+        "lower_leg_right": 56,
+        "upper_arm_left": 14,
+        "forearm_left": -25,
+        "upper_arm_right": -35,
+        "forearm_right": -32
+      }
+    },
+    {
+      "t": 1.0,
+      "bones": {
+        "upper_torso": 10,
+        "thigh_left": -48,
+        "lower_leg_left": 56,
+        "thigh_right": 8,
+        "lower_leg_right": 14,
+        "upper_arm_left": -35,
+        "forearm_left": -32,
+        "upper_arm_right": 14,
+        "forearm_right": -25
+      }
+    }
+  ]
+}

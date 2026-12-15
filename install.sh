@@ -54,7 +54,7 @@ exec "$PY_EXE" "$HOME_DIR/scripts/studio.py" "\$@"
 EOF
 chmod +x "$HOME_DIR/storycutout"
 rm -rf "$RENDERER_DIR/src" "$RENDERER_DIR/public"
-cp -R "$REPO_DIR/renderer/package.json" "$REPO_DIR/renderer/tsconfig.json" "$REPO_DIR/renderer/remotion.config.ts" "$REPO_DIR/renderer/index.html" "$REPO_DIR/renderer/vite.config.ts" "$RENDERER_DIR/"
+cp -R "$REPO_DIR/renderer/package.json" "$REPO_DIR/renderer/tsconfig.json" "$REPO_DIR/renderer/remotion.config.ts" "$REPO_DIR/renderer/index.html" "$REPO_DIR/renderer/fast_stage.html" "$REPO_DIR/renderer/vite.config.ts" "$RENDERER_DIR/"
 cp -R "$REPO_DIR/renderer/src" "$REPO_DIR/renderer/public" "$RENDERER_DIR/"
 
 pushd "$RENDERER_DIR" >/dev/null

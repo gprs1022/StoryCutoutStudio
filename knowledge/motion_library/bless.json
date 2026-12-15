@@ -1,0 +1,35 @@
+{
+  "id": "bless",
+  "loop": false,
+  "duration": 1.2,
+  "poseState": "stand",
+  "keyframes": [
+    {
+      "t": 0.0,
+      "bones": {
+        "upper_torso": 2,
+        "head": 4,
+        "upper_arm_right": -25,
+        "forearm_right": -25
+      }
+    },
+    {
+      "t": 0.6,
+      "bones": {
+        "upper_torso": 8,
+        "head": 10,
+        "upper_arm_right": -84,
+        "forearm_right": -16
+      }
+    },
+    {
+      "t": 1.2,
+      "bones": {
+        "upper_torso": 6,
+        "head": 8,
+        "upper_arm_right": -78,
+        "forearm_right": -20
+      }
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-import { KeyframePose, SceneData } from './types';
+import { KeyframePose, PropKeyframe, SceneData } from './types';
 
 export function interpolateKeyframes(keyframes: KeyframePose[] | undefined, who: string, time: number): Partial<KeyframePose> | undefined {
   const list = (keyframes || []).filter(k => k.who === who).sort((a, b) => a.time - b.time);
@@ -20,6 +20,26 @@ export function interpolateKeyframes(keyframes: KeyframePose[] | undefined, who:
     facing: u > 0.5 ? b.facing ?? a.facing : a.facing,
     eyeGazeX: blend(a.eyeGazeX, b.eyeGazeX), eyeGazeY: blend(a.eyeGazeY, b.eyeGazeY),
     blink: linear < 0.5 ? a.blink : b.blink, boneRotations: bones };
+}
+
+export function interpolatePropKeyframes(keyframes: PropKeyframe[] | undefined, time: number): Partial<PropKeyframe> | undefined {
+  const list = [...(keyframes || [])].sort((a, b) => a.time - b.time);
+  if (!list.length) return undefined;
+  if (time <= list[0].time) return list[0];
+  if (time >= list[list.length - 1].time) return list[list.length - 1];
+  const i = list.findIndex((k, j) => j + 1 < list.length && k.time <= time && time <= list[j + 1].time);
+  const a = list[i], b = list[i + 1];
+  const linear = (time - a.time) / Math.max(0.001, b.time - a.time);
+  const u = linear < 0.5 ? 4 * linear ** 3 : 1 - (-2 * linear + 2) ** 3 / 2;
+  const blend = (x: number | undefined, y: number | undefined) => x === undefined && y === undefined ? undefined : (x ?? y ?? 0) + ((y ?? x ?? 0) - (x ?? y ?? 0)) * u;
+  return {
+    time,
+    x: blend(a.x, b.x),
+    y: blend(a.y, b.y),
+    rotation: blend(a.rotation, b.rotation),
+    scale: blend(a.scale, b.scale),
+    visible: u > 0.5 ? (b.visible ?? a.visible) : a.visible,
+  };
 }
 
 export function savePose(scene: SceneData, pose: KeyframePose): SceneData {
