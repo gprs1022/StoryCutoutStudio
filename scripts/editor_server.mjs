@@ -1,4 +1,5 @@
 import http from 'node:http';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -118,6 +119,15 @@ function syncProjectJson(orig, updated) {
   if (VALID_PRESETS.has(updated.stylePreset)) orig.stylePreset = updated.stylePreset;
   if (typeof updated.fps === 'number' && updated.fps > 0) {
     orig.fps = updated.fps;
+  }
+
+  if (updated.characters && typeof updated.characters === 'object' && orig.characters && typeof orig.characters === 'object') {
+    for (const [cid, uChar] of Object.entries(updated.characters)) {
+      if (!uChar || !orig.characters[cid]) continue;
+      if (typeof uChar.voice === 'string' && uChar.voice) orig.characters[cid].voice = uChar.voice;
+      if (typeof uChar.pitch === 'number') orig.characters[cid].pitch = uChar.pitch;
+      if (typeof uChar.speed === 'number') orig.characters[cid].speed = uChar.speed;
+    }
   }
 
   orig.scenes = updated.scenes.map((u) => {
@@ -246,6 +256,89 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  if (urlPath === '/api/voices' && req.method === 'GET') {
+    const child = spawnPython([studioPy, 'voices', '--json']);
+    let stdout = '';
+    let stderr = '';
+    child.stdout.on('data', (d) => (stdout += d.toString()));
+    child.stderr.on('data', (d) => (stderr += d.toString()));
+    child.on('error', (err) => sendJson(res, 500, { ok: false, error: String(err) }));
+    child.on('close', (code) => {
+      if (code !== 0) return sendJson(res, 500, { ok: false, error: stderr || stdout || `Exited ${code}` });
+      try {
+        return sendJson(res, 200, JSON.parse(stdout));
+      } catch {
+        return sendJson(res, 500, { ok: false, error: 'Failed to parse voices catalog' });
+      }
+    });
+    return;
+  }
+
+  if (urlPath === '/api/voices/cast' && req.method === 'POST') {
+    try {
+      const body = await readBody(req, 512 * 1024);
+      const parsed = JSON.parse(body || '{}');
+      const storyText = String(parsed.story || '').trim();
+      if (!storyText) return sendJson(res, 400, { ok: false, error: 'story text is required' });
+      const stylePreset = VALID_PRESETS.has(parsed.stylePreset) ? parsed.stylePreset : 'indian-2d-katha';
+      fs.mkdirSync(outDir, { recursive: true });
+      const tmpStory = path.join(outDir, `cast_preview_${Date.now()}.txt`);
+      fs.writeFileSync(tmpStory, storyText, 'utf-8');
+      const child = spawnPython([studioPy, 'cast', '--story', tmpStory, '--style', stylePreset, '--json']);
+      let stdout = '';
+      let stderr = '';
+      child.stdout.on('data', (d) => (stdout += d.toString()));
+      child.stderr.on('data', (d) => (stderr += d.toString()));
+      child.on('error', (err) => {
+        fs.rmSync(tmpStory, { force: true });
+        sendJson(res, 500, { ok: false, error: String(err) });
+      });
+      child.on('close', (code) => {
+        fs.rmSync(tmpStory, { force: true });
+        if (code !== 0) return sendJson(res, 500, { ok: false, error: stderr || stdout || `Exited ${code}` });
+        try {
+          return sendJson(res, 200, JSON.parse(stdout));
+        } catch {
+          return sendJson(res, 500, { ok: false, error: 'Failed to parse cast response' });
+        }
+      });
+    } catch (err) {
+      return sendJson(res, 400, { ok: false, error: String(err) });
+    }
+    return;
+  }
+
+  if (urlPath === '/api/voices/audition' && req.method === 'POST') {
+    try {
+      const body = await readBody(req, 32 * 1024);
+      const parsed = JSON.parse(body || '{}');
+      const voice = String(parsed.voice || '').trim();
+      const text = String(parsed.text || 'नमस्ते! मैं इस कहानी की आवाज़ हूँ। सुनिए और बताइए कैसी लगी।').trim();
+      if (!voice) return sendJson(res, 400, { ok: false, error: 'voice ID is required' });
+      const audDir = path.join(outDir, 'audition_cache');
+      fs.mkdirSync(audDir, { recursive: true });
+      const key = crypto.createHash('sha256').update(`${voice}\0${text}`).digest('hex').slice(0, 16);
+      const wavName = `aud_${key}.wav`;
+      const wavPath = path.join(audDir, wavName);
+      if (fs.existsSync(wavPath)) {
+        return sendJson(res, 200, { ok: true, voice, wavUrl: `/audition_cache/${wavName}` });
+      }
+      const child = spawnPython([studioPy, 'voices', '--audition', voice, '--text', text, '--out', wavPath]);
+      let stdout = '';
+      let stderr = '';
+      child.stdout.on('data', (d) => (stdout += d.toString()));
+      child.stderr.on('data', (d) => (stderr += d.toString()));
+      child.on('error', (err) => sendJson(res, 500, { ok: false, error: String(err) }));
+      child.on('close', (code) => {
+        if (code !== 0) return sendJson(res, 500, { ok: false, error: stderr || stdout || `Exited ${code}` });
+        return sendJson(res, 200, { ok: true, voice, wavUrl: `/audition_cache/${wavName}` });
+      });
+    } catch (err) {
+      return sendJson(res, 400, { ok: false, error: String(err) });
+    }
+    return;
+  }
+
   if (urlPath === '/api/generate' && req.method === 'POST') {
     if (activeExportChild) return sendJson(res, 409, { ok: false, error: 'A render or generation is already running' });
     try {
@@ -267,6 +360,11 @@ const server = http.createServer(async (req, res) => {
       fs.writeFileSync(storyFile, storyText, 'utf-8');
 
       const genArgs = [studioPy, 'create', '--story', storyFile, '--name', name, '--style', stylePreset, '--mode', mode, '--output-resolution', quality, '--aspect', aspect, '--engine', engine, '--render'];
+      if (parsed.voices && typeof parsed.voices === 'object' && Object.keys(parsed.voices).length > 0) {
+        const voicesFile = path.join(outDir, 'voice_overrides.json');
+        atomicWriteJson(voicesFile, parsed.voices);
+        genArgs.push('--voices-file', voicesFile);
+      }
       const child = spawnPython(genArgs);
       activeExportChild = child;
       activeExportCancelled = false;
@@ -422,8 +520,12 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 200, { ok: true, cancelled: true });
   }
 
-  if (urlPath.startsWith('/audio/') || urlPath.startsWith('/assets/')) {
-    const subRoot = urlPath.startsWith('/audio/') ? path.join(outDir, 'audio') : path.join(outDir, 'assets');
+  if (urlPath.startsWith('/audio/') || urlPath.startsWith('/assets/') || urlPath.startsWith('/audition_cache/')) {
+    const subRoot = urlPath.startsWith('/audio/')
+      ? path.join(outDir, 'audio')
+      : urlPath.startsWith('/audition_cache/')
+        ? path.join(outDir, 'audition_cache')
+        : path.join(outDir, 'assets');
     const safeRel = urlPath.replace(/^\/+/, '');
     const target = path.resolve(outDir, safeRel);
     if (isInsideDir(target, subRoot) && serveFile(res, target)) return;

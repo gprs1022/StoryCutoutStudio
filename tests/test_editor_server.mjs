@@ -215,6 +215,24 @@ try {
   });
   assert.equal(engBad.status, 400);
 
+  // 6. GET /api/voices & POST /api/voices/cast
+  const voicesRes = await fetch(`${baseUrl}/api/voices`);
+  assert.equal(voicesRes.status, 200);
+  const voicesData = await voicesRes.json();
+  assert.equal(voicesData.ok, true);
+  assert.ok(Array.isArray(voicesData.voices) && voicesData.voices.length >= 15);
+  assert.ok(voicesData.voices.some((v) => v.id === 'kokoro_blend:narrator_katha'));
+
+  const castRes = await fetch(`${baseUrl}/api/voices/cast`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ story: 'Raghu: Raat ko aana.\nGauri: Main yahin hoon.', stylePreset: 'vector-suspense' }),
+  });
+  assert.equal(castRes.status, 200);
+  const castData = await castRes.json();
+  assert.equal(castData.ok, true);
+  assert.ok(castData.characters.some((c) => c.id === 'raghu'));
+
   console.log('ALL editor_server.mjs integration tests PASSED');
 } finally {
   child.kill('SIGTERM');

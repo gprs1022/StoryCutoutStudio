@@ -23,6 +23,7 @@ import knowledge
 import project_store
 from providers.alignment.viseme_aligner import align_dialogue_line
 from providers.vector.props import materialize_props
+from providers.voice.voice_catalog import apply_voice_overrides, resolve_voice_defaults
 import rigging
 
 DAG_TASKS = [
@@ -101,11 +102,15 @@ class ProductionOrchestrator:
         mode: str = "automatic",
         fps: int = 30,
         engine: str | None = None,
+        voice_overrides: dict | None = None,
     ) -> dict:
         self.state["cancelled"] = False
         self.state["status"] = "running"
+        if voice_overrides:
+            self.state["artifacts"]["voiceOverrides"] = voice_overrides
         self._save_state()
 
+        effective_voice_overrides = voice_overrides or self.state["artifacts"].get("voiceOverrides") or {}
         ctx: dict = {
             "story_text": story_text,
             "title": title,
@@ -118,6 +123,7 @@ class ProductionOrchestrator:
             "mode": mode,
             "fps": fps,
             "engine": engine,
+            "voice_overrides": effective_voice_overrides,
             "plan": resolve_execution_plan(project_dir=self.project_dir, cli_engine=engine),
         }
 
@@ -205,6 +211,8 @@ class ProductionOrchestrator:
                 style_preset=ctx["style_preset"],
                 language=ctx["language"],
             )
+            if ctx.get("voice_overrides"):
+                apply_voice_overrides({ch["id"]: ch for ch in sp["characters"]}, ctx["voice_overrides"])
             (self.project_dir / "02_screenplay" / "screenplay.json").write_text(
                 json.dumps(sp, ensure_ascii=False, indent=2),
                 encoding="utf-8",
@@ -265,10 +273,24 @@ class ProductionOrchestrator:
             sb_path.write_text(json.dumps(ctx["screenplay"]["scenes"], ensure_ascii=False, indent=2), encoding="utf-8")
 
         elif task_name == "voice_casting":
+            v_ov = ctx.get("voice_overrides") or {}
+            if v_ov:
+                ch_map = {ch["id"]: ch for ch in ctx["screenplay"]["characters"]}
+                apply_voice_overrides(ch_map, v_ov)
             cast_map = {
                 ch["id"]: {"voice": ch["voice"], "pitch": ch["pitch"], "speed": ch["speed"]}
                 for ch in ctx["screenplay"]["characters"]
             }
+            if "narrator" in v_ov or ctx["screenplay"].get("hasNarrator"):
+                default_nv = "kokoro_blend:narrator_suspense" if ctx["style_preset"] == "vector-suspense" else "kokoro_blend:narrator_katha"
+                ndp, nds = resolve_voice_defaults(default_nv)
+                narr_map = {"narrator": {"id": "narrator", "name": "कथावाचक", "voice": default_nv, "pitch": ndp, "speed": nds}}
+                apply_voice_overrides(narr_map, v_ov)
+                cast_map["narrator"] = {
+                    "voice": narr_map["narrator"]["voice"],
+                    "pitch": narr_map["narrator"]["pitch"],
+                    "speed": narr_map["narrator"]["speed"],
+                }
             (self.project_dir / "07_voices" / "cast.json").write_text(json.dumps(cast_map, ensure_ascii=False, indent=2), encoding="utf-8")
 
         elif task_name == "voice_generation":
@@ -321,15 +343,18 @@ class ProductionOrchestrator:
                     }
 
                 if sp.get("hasNarrator") and "narrator" not in characters:
+                    default_nv = "kokoro_blend:narrator_suspense" if ctx["style_preset"] == "vector-suspense" else "kokoro_blend:narrator_katha"
+                    ndp, nds = resolve_voice_defaults(default_nv)
                     characters["narrator"] = {
                         "id": "narrator",
                         "name": "कथावाचक",
-                        "voice": "kokoro:hm_omega",
-                        "pitch": -1.5,
-                        "speed": 0.94,
+                        "voice": default_nv,
+                        "pitch": ndp,
+                        "speed": nds,
                         "visible": False,
                         "role": "narrator",
                     }
+                apply_voice_overrides(characters, ctx.get("voice_overrides"))
 
                 scenes = []
                 for sc in sp["scenes"]:

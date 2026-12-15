@@ -5,14 +5,18 @@ import re
 from pathlib import Path
 
 from providers.vector.svg_parts import build_model_sheet_svg
+from providers.voice.voice_catalog import resolve_voice_defaults, suggest_voices_for_character
 
 VOICE_SLOTS = [
-    ("female", "adult", "kokoro:hf_alpha", 0.0, 1.0),
-    ("female", "child", "kokoro:hf_beta", 3.5, 1.06),
-    ("male", "adult", "kokoro:hm_psi", 0.0, 1.0),
-    ("male", "elder", "kokoro:hm_omega", -2.5, 0.92),
-    ("male", "child", "kokoro:hm_psi", 4.5, 1.08),
-    ("male", "villain", "kokoro:hm_omega", -4.5, 0.90),
+    ("female", "adult", "kokoro_blend:heroine_sweet", 0.5, 1.0),
+    ("female", "elder", "kokoro_blend:mother_caring", -1.0, 0.95),
+    ("female", "child", "kokoro_blend:child_girl", 3.8, 1.06),
+    ("female", "villain", "kokoro_blend:ghost_whisper", -2.5, 0.89),
+    ("male", "adult", "kokoro_blend:hero_young", 0.0, 1.0),
+    ("male", "comic", "kokoro_blend:friend_comic", 1.4, 1.06),
+    ("male", "elder", "kokoro_blend:elder_kaka", -2.6, 0.91),
+    ("male", "child", "kokoro_blend:child_boy", 4.2, 1.07),
+    ("male", "villain", "kokoro_blend:villain_heavy", -4.0, 0.89),
 ]
 
 PALETTES = [
@@ -58,7 +62,7 @@ def _guess_traits(name: str, story_text: str) -> tuple[str, str, str]:
 
     male_hits = ("boy", "man", "youth", "kisan", "farmer", "sadhu", "baba", "guru", "rishi", "raja", "king", "pandit", "dadaji", "dada", "kaka", "tantrik", "युवक", "आदमी", "किसान", "लड़का", "बच्चा", "काका", "दादा", "बाबा", "राजा", "साधु", "तांत्रिक", "दोस्त", "भाई", "रहा था", "बोला", "अपनी जेब", "अपनी मुट्ठी")
     female_hits = ("woman", "girl", "wife", "mother", "grandmother", "bride", "lady", "female", "mahila", "aurat", "ladki", "patni", "devi", "rani", "chudail", "mystery_voice", "महिला", "औरत", "लड़की", "पत्नी", "माँ", "माता", "दादी", "नानी", "भाभी", "चाची", "रानी", "देवी", "चुड़ैल", "साड़ी", "रही थी", "बोली", "आवाज")
-    elder_hits = ("dadaji", "daadi", "dadi", "baba", "sadhu", "guru", "rishi", "elder", "budha", "बुजुर्ग,", "का बुजुर्ग", "दादी", "दादा", "बाबा", "साधु", "माँ", "maa", "mother")
+    elder_hits = ("dadaji", "daadi", "dadi", "baba", "sadhu", "guru", "rishi", "elder", "budha", "budhaa", "bujurg", "बूढ़ा", "बूढ़े", "बुजुर्ग", "बुज़ुर्ग", "दादी", "दादा", "बाबा", "साधु", "माँ", "maa", "mother")
     child_hits = ("kid", "child", "balak", "बच्चा", "बच्ची", "बालक")
     ghost_hits = ("bhoot", "chudail", "witch", "pishach", "rakshas", "dayan", "pret", "ghost", "spirit", "mystery_voice", "भूत", "चुड़ैल", "प्रेत", "पिशाच", "डायन", "आत्मा", "साया")
 
@@ -75,13 +79,16 @@ def _guess_traits(name: str, story_text: str) -> tuple[str, str, str]:
     else:
         gender = "female" if any(k in scoped_context for k in ("she ", "her ", "saree", "साड़ी", "उसकी", "गई")) else "male"
 
-    age = "elder" if any(k in text for k in elder_hits) else ("child" if any(k in text for k in child_hits) else "adult")
+    self_text = f"{name_low} {' '.join(bio_contexts)}"
+    age = "elder" if any(k in self_text for k in elder_hits) else ("child" if any(k in self_text for k in child_hits) else "adult")
     if any(k in name_low for k in ghost_hits) or any(k in scoped_context for k in ("उसकी आत्मा", "भूत", "चुड़ैल", "डरावना हो जाता", "सफेद साड़ी पहने")) or re.search(rf"{re.escape(name_low)}\s+(?:is\s+a|ek|was\s+a)\s+(?:bhoot|chudail|ghost|witch|spirit)", scoped_context):
         role = "supernatural_ghost"
     elif any(k in text for k in ("sadhu", "guru", "rishi", "sage", "तांत्रिक", "साधु")):
         role = "sage"
     elif any(k in text for k in ("kisan", "farmer", "woodcutter", "villager", "gaon", "किसान", "मेहनती")):
         role = "farmer_villager"
+    elif any(k in text for k in ("comic", "funny", "friend", "dost", "दोस्त", "मजाकिया", "लालची")):
+        role = "friend"
     elif any(k in text for k in ("raja", "rani", "king", "queen", "राजा", "रानी")):
         role = "royalty"
     else:
@@ -236,7 +243,7 @@ def extract_characters_from_story(story_text: str, style_preset: str = "indian-2
             ("Dadi", ("dadi", "daadi", "दादी")),
             ("Ramesh", ("ramesh", "रमेश")),
             ("Meera", ("meera", "मीरा")),
-            ("Chudail", ("chudail", "चुड़ैल", "bhoot", "भूत")),
+            ("Chudail", ("chudail", "चुड़ैल")),
         ]
         low_story = cleaned_text.lower()
         for label, keys in known_prose_names:
@@ -260,14 +267,16 @@ def extract_characters_from_story(story_text: str, style_preset: str = "indian-2
     for idx, name in enumerate(seen):
         cid = _slugify_char_name(name, idx)
         gender, age, role = _guess_traits(name, story_text)
+        slot_age = "villain" if role == "supernatural_ghost" else ("comic" if role == "friend" and age == "adult" else age)
         voice, pitch, speed = next(
-            ((v, p, s) for g, a, v, p, s in VOICE_SLOTS if g == gender and (a == age or (role == "supernatural_ghost" and a == "villain"))),
-            ("kokoro:hf_alpha" if gender == "female" else "kokoro:hm_psi", 0.0, 1.0),
+            ((v, p, s) for g, a, v, p, s in VOICE_SLOTS if g == gender and a == slot_age),
+            ("kokoro_blend:heroine_sweet" if gender == "female" else "kokoro_blend:hero_young", 0.0, 1.0),
         )
-        # Keep unique pitch offset when multiple characters share a base voice slot
         if role == "supernatural_ghost":
-            voice, pitch, speed = ("kokoro:hf_beta" if gender == "female" else "kokoro:hm_omega"), -3.5, 0.90
-        pitch = round(pitch + (idx % 3 - 1) * 0.7, 2)
+            voice = "kokoro_blend:ghost_whisper" if gender == "female" else "kokoro_blend:villain_heavy"
+            pitch, speed = resolve_voice_defaults(voice)
+        else:
+            pitch = round(pitch + (idx % 3 - 1) * 0.4, 2)
         palette = dict(PALETTES[idx % len(PALETTES)])
         if style_preset == "vector-suspense":
             palettes = [("#8E563F", "#634139", "#C7AC7D"), ("#78566E", "#604456", "#D1B08A"), ("#58736B", "#3F5852", "#C7B59B")]
@@ -339,3 +348,55 @@ def generate_character_sheets(profile: dict, char_dir: Path, arjun_ref_profile: 
         views_written.append(str(vfile))
 
     return {"character_profile": str(char_dir / "character_profile.json"), "model_sheet": str(sheet_path), "views": views_written}
+
+
+def build_story_voice_casting(story_text: str, style_preset: str = "indian-2d-katha") -> dict:
+    """Extract characters + narrator from a story and return tailored open-source voice options for each."""
+    chars = extract_characters_from_story(story_text, style_preset=style_preset)
+    low = story_text.lower()
+    is_suspense = style_preset == "vector-suspense" or any(
+        w in low for w in ("bhoot", "chudail", "haunted", "horror", "भूत", "चुड़ैल", "डरावनी", "हॉरर", "आत्मा", "रहस्यमयी")
+    )
+    narrator_voice = "kokoro_blend:narrator_suspense" if is_suspense else "kokoro_blend:narrator_katha"
+    npitch, nspeed = resolve_voice_defaults(narrator_voice)
+    narrator_profile = {
+        "id": "narrator",
+        "name": "कथावाचक (Narrator)",
+        "gender": "male",
+        "ageGroup": "elder" if is_suspense else "adult",
+        "role": "narrator",
+        "voice": narrator_voice,
+        "pitch": npitch,
+        "speed": nspeed,
+    }
+    casting_list = []
+    for prof in [*chars, narrator_profile]:
+        opts = suggest_voices_for_character(prof, limit=8)
+        casting_list.append({
+            "id": prof["id"],
+            "name": prof["name"],
+            "gender": prof["gender"],
+            "ageGroup": prof["ageGroup"],
+            "role": prof["role"],
+            "recommendedVoice": prof["voice"],
+            "recommendedPitch": prof["pitch"],
+            "recommendedSpeed": prof["speed"],
+            "options": [
+                {
+                    "id": o["id"],
+                    "label": o["label"],
+                    "provider": o["provider"],
+                    "installed": o["installed"],
+                    "setupHint": o["setupHint"],
+                    "defaultPitch": o["defaultPitch"],
+                    "defaultSpeed": o["defaultSpeed"],
+                    "description": o["description"],
+                }
+                for o in opts
+            ],
+        })
+    return {
+        "ok": True,
+        "characterCount": len(casting_list),
+        "characters": casting_list,
+    }

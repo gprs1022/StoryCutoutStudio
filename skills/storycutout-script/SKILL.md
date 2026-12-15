@@ -15,6 +15,9 @@ Guide the user to configure and generate a full v3 `project.json` via `storycuto
 2. **Structure Story With Clear Scenes & Roles:**
    - Prefix scenes with `Scene: <Location> <Day|Dawn|Evening|Night> <Clear|Rain|Fog>` so `backgrounds.py` & `cinematography.py` build matching 8K multi-plane sets.
    - Separate narration (`Narrator:` / `कथावाचक:`) from spoken dialogue (`Madhav:`, `Gomti:`, etc.) and describe visible physical actions (`sit`, `run`, `throw`, `catch`, `pull`, `lower_lantern`, `lift_pole`, `row_boat`, `climb`, `bless`).
-3. **Build Articulated Project Automatically:**
-   - Run `& "$env:USERPROFILE\.storycutout\storycutout.cmd" create --story story.txt --name <slug> --style <preset> --language hi-IN --aspect <aspect> --output-resolution <quality>` (add `--render` for immediate MP4 export).
+3. **Interactive Per-Character Voice Casting (CRITICAL):**
+   - Run `& "$env:USERPROFILE\.storycutout\storycutout.cmd" cast --story story.txt --style <preset> --json` (or `cast_story_voices`).
+   - Show the detected characters and Narrator with tailored Hindi open-source voice options (`kokoro_blend:*`, `kokoro:*`, `piper:*`, `hi:*`), and **ask the user which voice they want for each character** before creating the project (unless the user explicitly chose auto-cast).
+4. **Build Articulated Project Automatically:**
+   - Run `& "$env:USERPROFILE\.storycutout\storycutout.cmd" create --story story.txt --name <slug> --style <preset> --language hi-IN --voices-file voices.json --aspect <aspect> --output-resolution <quality>` (add `--render` for immediate MP4 export).
    - Verify `characters` use `"rig": "cutout"` with `rigData`, `props[]` are materialized under `05_props/`, and `scenes[].keyframes[]` is populated before opening `/storycutout-edit` or running `/storycutout-export`.

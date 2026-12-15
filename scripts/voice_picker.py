@@ -10,13 +10,22 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 import wave
 
+_ROOT = Path(__file__).resolve().parents[1]
+if str(_ROOT) not in sys.path:
+    sys.path.insert(0, str(_ROOT))
+
 from hindi_voices import PRESETS, SAMPLE
+from providers.voice.voice_catalog import list_voice_catalog, resolve_voice_defaults
 from tts import KOKORO_VOICES, RATE, synthesize_line
 
 OPTIONS: dict[str, tuple[str, str]] = {
-    vid: (label, "Kokoro-82M · Neural") for vid, (label, _lang) in KOKORO_VOICES.items()
+    entry["id"]: (entry["label"], entry["category"])
+    for entry in list_voice_catalog()
 }
-OPTIONS.update({vid: (label, f"eSpeak Hindi · {group}") for vid, (label, group, *_) in PRESETS.items()})
+for vid, (label, _lang) in KOKORO_VOICES.items():
+    OPTIONS.setdefault(vid, (label, "Kokoro-82M · Neural"))
+for vid, (label, group, *_) in PRESETS.items():
+    OPTIONS.setdefault(vid, (label, f"eSpeak Hindi · {group}"))
 
 _PLAY_PROC = None
 
@@ -50,9 +59,12 @@ def _play_wav(wav_path: Path) -> None:
     raise RuntimeError("No audio playback tool found (install ffplay, aplay, or paplay).")
 
 
-def assignment(project: dict, character: str, voice: str, pitch: float = 0.0, speed: float = 1.0) -> None:
+def assignment(project: dict, character: str, voice: str, pitch: float | None = None, speed: float | None = None) -> None:
     if voice not in OPTIONS:
         raise ValueError(f"Unknown voice: {voice}")
+    def_pitch, def_speed = resolve_voice_defaults(voice)
+    eff_pitch = def_pitch if pitch is None else float(pitch)
+    eff_speed = def_speed if speed is None else float(speed)
     if isinstance(project.get("cast"), dict):
         project["cast"][character] = voice
         return
@@ -61,8 +73,8 @@ def assignment(project: dict, character: str, voice: str, pitch: float = 0.0, sp
     if not isinstance(chars, dict) or character not in chars:
         raise KeyError(f"Character '{character}' not found in project")
     chars[character]["voice"] = voice
-    chars[character]["pitch"] = float(pitch)
-    chars[character]["speed"] = float(speed)
+    chars[character]["pitch"] = eff_pitch
+    chars[character]["speed"] = eff_speed
 
 
 def main() -> None:

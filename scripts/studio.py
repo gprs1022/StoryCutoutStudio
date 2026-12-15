@@ -20,8 +20,17 @@ from config import (
     save_execution_config,
 )
 from hardware import find_ffmpeg_executable, format_summary, probe_system, storycutout_home, write_system_profile
-from tts import RATE, build_scene_audio, list_all_voices
+from tts import RATE, build_scene_audio, list_all_voices, synthesize_line
 from timeline import retime_scene
+
+_REPO_DIR = Path(__file__).resolve().parents[1]
+if str(_REPO_DIR) not in sys.path:
+    sys.path.insert(0, str(_REPO_DIR))
+
+from providers.voice.voice_catalog import (
+    download_piper_voice,
+    parse_voices_override_arg,
+)
 
 RENDERER_VERSION = "2.1.0"
 
@@ -709,10 +718,54 @@ def _quality_arg(value: str) -> str:
         raise argparse.ArgumentTypeError(str(exc)) from exc
 
 
+def _synthesize_audition_wav(voice_id: str, text: str, out_wav: Path | None = None) -> tuple[Path, float]:
+    from providers.voice.voice_catalog import resolve_voice_defaults
+    target = (out_wav or (storycutout_home() / "cache" / f"audition_{voice_id.replace(':', '_')}.wav")).resolve()
+    target.parent.mkdir(parents=True, exist_ok=True)
+    def_p, def_s = resolve_voice_defaults(voice_id)
+    plan = resolve_execution_plan()
+    pcm = synthesize_line(target.parent / ".cache", voice_id, text, speed=def_s, pitch=def_p, provider=str(plan["tts_provider"]))
+    with wave.open(str(target), "wb") as wf:
+        wf.setparams((1, 2, RATE, 0, "NONE", "not compressed"))
+        wf.writeframes(pcm.tobytes())
+    return target, round(len(pcm) / RATE, 3)
+
+
+def _play_audition_wav(wav_path: Path, block: bool = False) -> bool:
+    """Play an audition WAV on system speakers (returns False if headless / no audio tool)."""
+    if os.name == "nt":
+        import winsound
+        flags = winsound.SND_FILENAME | (0 if block else winsound.SND_ASYNC)
+        winsound.PlaySound(str(wav_path), flags)
+        return True
+    for player in ("afplay", "paplay", "aplay", "ffplay"):
+        exe = shutil.which(player)
+        if exe:
+            cmd = [exe, "-nodisp", "-autoexit", str(wav_path)] if player == "ffplay" else [exe, str(wav_path)]
+            if block:
+                subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+            else:
+                subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            return True
+    return False
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="StoryCutout Studio CLI")
     sub = parser.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("voices")
+    vp = sub.add_parser("voices", help="List open-source Hindi/English voices, audition samples, or download Piper ONNX voices")
+    vp.add_argument("--hindi-only", action="store_true")
+    vp.add_argument("--json", action="store_true")
+    vp.add_argument("--audition", default=None, help="Synthesize a sample WAV for voice ID (e.g. kokoro_blend:narrator_katha)")
+    vp.add_argument("--text", default="नमस्ते! मैं इस कहानी की आवाज़ हूँ। सुनिए और बताइए कैसी लगी।", help="Custom text for --audition")
+    vp.add_argument("--out", type=Path, default=None, help="Output WAV path for --audition")
+    vp.add_argument("--play", action="store_true", help="Play the audition WAV immediately on your speakers")
+    vp.add_argument("--download", default=None, help="Download an open-source Piper Hindi voice ONNX model")
+
+    cast_p = sub.add_parser("cast", help="Analyze a story, detect all characters, and show tailored open-source voice options per character")
+    cast_p.add_argument("--story", type=Path, required=True)
+    cast_p.add_argument("--style", default="indian-2d-katha", choices=["tholu-mythological", "indian-2d-katha", "vector-suspense"])
+    cast_p.add_argument("--json", action="store_true")
 
     hw_p = sub.add_parser("hardware")
     hw_p.add_argument("--write", action="store_true")
@@ -749,6 +802,9 @@ if __name__ == "__main__":
     c_p.add_argument("--fps", type=int, default=30)
     c_p.add_argument("--mode", default="automatic", choices=["automatic", "director"])
     c_p.add_argument("--engine", choices=["auto", "fast_canvas", "threejs", "remotion"], default=None)
+    c_p.add_argument("--voices-json", default=None, help="JSON mapping character IDs/names to chosen voice IDs or {voice, pitch, speed}")
+    c_p.add_argument("--voices-file", type=Path, default=None, help="JSON file mapping character IDs/names to chosen voices")
+    c_p.add_argument("--interactive-voices", action="store_true", help="Prompt interactively to choose each character's voice from the voice collection")
     c_p.add_argument("--render", action="store_true")
 
     res_p = sub.add_parser("resume")
@@ -779,7 +835,30 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if args.cmd == "voices":
         sys.stdout.reconfigure(encoding="utf-8")
-        list_all_voices()
+        if args.download:
+            print(json.dumps(download_piper_voice(args.download), ensure_ascii=False, indent=2))
+        elif args.audition:
+            out_wav, sec = _synthesize_audition_wav(args.audition, args.text, out_wav=args.out)
+            played = _play_audition_wav(out_wav, block=True) if args.play else False
+            print(json.dumps({"ok": True, "voice": args.audition, "wav": str(out_wav), "seconds": sec, "played": played}, ensure_ascii=False, indent=2))
+        else:
+            list_all_voices(hindi_only=args.hindi_only, as_json=args.json)
+    elif args.cmd == "cast":
+        sys.stdout.reconfigure(encoding="utf-8")
+        from agents.character_design import build_story_voice_casting
+        story_text = args.story.read_text(encoding="utf-8-sig")
+        casting = build_story_voice_casting(story_text, style_preset=args.style)
+        if args.json:
+            print(json.dumps(casting, ensure_ascii=False, indent=2))
+        else:
+            print(f"\n=== Story Voice Casting ({casting['characterCount']} characters + narrator) ===")
+            for ch in casting["characters"]:
+                print(f"\n[{ch['id']}] {ch['name']} ({ch['gender']} · {ch['ageGroup']} · {ch['role']})")
+                print(f"  Recommended: {ch['recommendedVoice']} (pitch={ch['recommendedPitch']}, speed={ch['recommendedSpeed']})")
+                print("  Voice Options:")
+                for idx_o, opt in enumerate(ch["options"], start=1):
+                    mark = "Ready" if opt["installed"] else f"Setup: {opt['setupHint']}"
+                    print(f"    {idx_o}. {opt['id']:<30} | {opt['label']} [{mark}]")
     elif args.cmd == "hardware":
         info = probe_system(check_services=args.check_services)
         if args.write:
@@ -860,10 +939,47 @@ if __name__ == "__main__":
         repo_root = Path(__file__).resolve().parents[1]
         if str(repo_root) not in sys.path:
             sys.path.insert(0, str(repo_root))
+        from agents.character_design import build_story_voice_casting
         from agents.orchestrator import ProductionOrchestrator
         import project_store
 
         story_text = args.story.read_text(encoding="utf-8-sig")
+        voice_overrides = parse_voices_override_arg(args.voices_json, args.voices_file)
+        if args.interactive_voices:
+            sys.stdout.reconfigure(encoding="utf-8")
+            casting = build_story_voice_casting(story_text, style_preset=args.style)
+            print("\n=== Interactive Character Voice Selection ===")
+            print("Tip: Type 'p <num>' to play sample audio (e.g. 'p 1'), '<num>' to select, or press Enter for Recommended.")
+            sample_line = "नमस्ते! मैं इस कहानी की आवाज़ हूँ। सुनिए और बताइए कैसी लगी।"
+            for ch in casting["characters"]:
+                opts = ch["options"]
+                print(f"\nCharacter: {ch['name']} ({ch['id']} · {ch['gender']} · {ch['role']})")
+                for idx_o, opt in enumerate(opts, start=1):
+                    mark = "Ready" if opt["installed"] else "Download/Setup needed"
+                    rec = " [Recommended]" if opt["id"] == ch["recommendedVoice"] else ""
+                    print(f"  {idx_o}. {opt['id']} - {opt['label']} ({mark}){rec}")
+                while True:
+                    choice = input(f"Select or 'p <num>' for {ch['name']} (Enter for {ch['recommendedVoice']}): ").strip()
+                    low_c = choice.lower()
+                    if low_c.startswith(("p ", "play ")):
+                        target_tok = choice.split(None, 1)[1].strip()
+                        play_vid = opts[int(target_tok) - 1]["id"] if (target_tok.isdigit() and 1 <= int(target_tok) <= len(opts)) else target_tok
+                        try:
+                            wav_p, sec = _synthesize_audition_wav(play_vid, sample_line)
+                            if _play_audition_wav(wav_p, block=False):
+                                print(f"  -> Playing {play_vid} ({sec}s)...")
+                            else:
+                                print(f"  -> Sample saved to {wav_p} ({sec}s)")
+                        except Exception as exc:
+                            print(f"  -> Cannot play {play_vid}: {exc}")
+                        continue
+                    if choice:
+                        chosen = opts[int(choice) - 1]["id"] if (choice.isdigit() and 1 <= int(choice) <= len(opts)) else choice
+                        voice_overrides[ch["id"]] = chosen
+                    else:
+                        voice_overrides.setdefault(ch["id"], ch["recommendedVoice"])
+                    break
+
         proj_name = args.name or args.story.stem
         pdir = project_store.create_project_tree(
             proj_name,
@@ -886,6 +1002,7 @@ if __name__ == "__main__":
             mode=args.mode,
             fps=args.fps,
             engine=args.engine,
+            voice_overrides=voice_overrides or None,
         )
         print(json.dumps({"ok": state["status"] == "completed", "projectDir": str(pdir), "state": state["status"]}, ensure_ascii=False))
     elif args.cmd == "resume":

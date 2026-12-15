@@ -27,9 +27,18 @@ Always use the globally installed v3 runtime in `~/.storycutout/` (`%USERPROFILE
 1. **Write or Import Story Script (`story.txt`):**
    - Use `Scene: <Location> <TimeOfDay> <Weather>` headers (e.g., `Scene: Pond Night Mist`, `Scene: Village Dawn Clear`).
    - Distinguish `Narrator:` / `कथावाचक:` lines from character dialogue (`Madhav:`, `Gomti:`, `Meera:`).
-2. **Generate Full Cutout Project (`create`):**
+2. **MANDATORY — Detect Characters & Ask User for Character Voice Casting (unless user explicitly requested auto-cast):**
+   - Before generating/rendering audio for a story, run:
+     ```powershell
+     & "$env:USERPROFILE\.storycutout\storycutout.cmd" cast --story story.txt --style indian-2d-katha --json
+     ```
+     (or invoke MCP tool `cast_story_voices`).
+   - Present every detected character (`id`, `name`, `gender`, `role`) plus `narrator` along with their top relevant open-source voices from the Voice Collection (`kokoro_blend:*` character personas, `kokoro:*` base voices, installed `piper:*` Hindi ONNX voices, optional GPU `indic-parler:*`, and `hi:*` presets).
+   - **Ask the user which voice to assign each character** (and optionally run `voices --audition <voice_id>` if they want to hear samples first).
+   - Save the user's selections into `voices.json` (or `--voices-json`).
+3. **Generate Full Cutout Project (`create`):**
    ```powershell
-   & "$env:USERPROFILE\.storycutout\storycutout.cmd" create --story story.txt --name my-movie --style indian-2d-katha --language hi-IN --output-resolution hd --aspect 16:9 --fps 30 --mode automatic --render
+   & "$env:USERPROFILE\.storycutout\storycutout.cmd" create --story story.txt --name my-movie --style indian-2d-katha --language hi-IN --voices-file voices.json --output-resolution hd --aspect 16:9 --fps 30 --mode automatic --render
    ```
    - Styles: `indian-2d-katha`, `tholu-mythological`, `vector-suspense`.
    - Builds `03_characters/<id>/` (model sheets, 32+ PNG/SVG parts, visemes, `rig/rig.json`), `04_backgrounds/<loc>/` (8K far/mid/nearForeground/lighting layers), `05_props/*.svg`, timed `keyframes[]`, camera `shots[]`, and `project.json`.
