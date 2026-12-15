@@ -15,9 +15,15 @@
   "homepage": "https://github.com/gprs1022/StoryCutoutStudio",
   "suggestedPrompts": [
     "/storycutout to create a new 2D animated story video step-by-step",
+    "/storycutout-script to format a story and generate articulated rigs, 8K scenery & props",
+    "/storycutout-engine to check or switch render engines (auto, threejs, fast_canvas, remotion)",
+    "/storycutout-hardware to detect CPU, NVIDIA GPU/VRAM, FFmpeg NVENC & AI services",
     "/storycutout-voices to list and audition offline Hindi and English voices",
-    "/storycutout-edit to open the localhost NLE Frame Editor at http://127.0.0.1:4321",
+    "/storycutout-edit to open the localhost NLE Frame & Bone Editor at http://127.0.0.1:4321",
+    "/storycutout-validate to verify cutout rigs, body parts, props & project timings",
     "/storycutout-export to render your project in Preview, Full HD, or 4K MP4",
-    "/storycutout-mcp to generate AI scene clips via Comfy MCP and merge them in StoryCutout"
+    "/storycutout-resume to list saved projects and resume from the last checkpoint",
+    "/storycutout-knowledge to import FLA rig references or reuse approved characters & sets",
+    "/storycutout-mcp to generate AI scene clips via Comfy MCP and use all StoryCutout MCP tools"
   ]
 }

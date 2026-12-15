@@ -1,21 +1,23 @@
 ---
 name: storycutout-script
-description: Interactive setup for StoryCutout characters, distinct pitch/speed voices, dynamic story-driven SVG/image backgrounds, aspect ratio (9:16, 16:9, 1:1), length (30s to 10m), and story script into project.json. Triggered by /storycutout-script.
+description: Interactive setup for StoryCutout v3 characters, separated body-part cutout rigs, distinct pitch/speed voices, 8K layered scenery, movable props, aspect ratio, and timed acting screenplay into project.json. Triggered by /storycutout-script.
 ---
 
-# StoryCutout Script & Project Builder
+# StoryCutout v3 Script & Project Builder
 
-Guide the user to configure and generate `project.json` with **story-specific visuals** and **distinct per-character voices** in the current workspace folder.
+Guide the user to configure and generate a full v3 `project.json` via `storycutout.cmd create` / `agents/orchestrator.py` — **never** static `"rig": "sprite"` placeholders or background-baked props.
 
 ## Steps
 
-1. **Collect Preferences** (skip anything the user already specified):
-   - **Characters:** `meera`, `veer`, `tara`, `bolt`, or custom PNG/SVG sprites (`"rig": "sprite"`).
-   - **Aspect Ratio:** `9:16` (Vertical Shorts/Reels), `16:9` (YouTube), or `1:1` (Square).
-   - **Target Length:** `30s` to `10m` (budget ~135 spoken words/min, split into 10–25s `scenes[]` chunks).
-2. **Assign Distinct Voices Per Character:**
-   - Use `kokoro:hf_alpha`, `kokoro:hf_beta`, `kokoro:hm_omega`, `kokoro:hm_psi` (or English `kokoro:af_heart`, `kokoro:am_adam`) combined with unique `"pitch"` (`-5` to `+6` semitones) and `"speed"` (`0.85` to `1.15`) so no two characters sound identical.
-3. **Generate Dynamic Visuals Per Scene:**
-   - Create a dedicated layered SVG (`assets/bg_scene1.svg`, `assets/bg_scene2.svg`, ...) depicting each scene's actual setting, or reference `"backgroundImage"` / `"videoClip"` if provided.
-   - Set `"ambient"` (`rain`, `snow`, `stars`, `fireflies`, `sparkles`), `"fromX"` → `"x"` movement, `"facing"` (`left`/`right`), and `"pose"` (`idle`, `happy`, `pointing`, `surprised`, `sad`, `angry`, `thinking`).
-4. **Next Step:** Offer `/storycutout-edit` (browser NLE Frame Editor) or `/storycutout-export` (render MP4).
+1. **Collect Preferences** (skip anything already specified):
+   - **Style Preset:** `indian-2d-katha` (default), `tholu-mythological`, or `vector-suspense`.
+   - **Aspect Ratio & Quality:** `16:9` (YouTube), `9:16` (Reels/Shorts), `1:1`; `preview`, `hd`, `4k`, or `8k`.
+2. **Structure Story With Clear Scenes & Roles:**
+   - Prefix scenes with `Scene: <Location> <Day|Dawn|Evening|Night> <Clear|Rain|Fog>` so `backgrounds.py` & `cinematography.py` build matching 8K multi-plane sets.
+   - Separate narration (`Narrator:` / `कथावाचक:`) from spoken dialogue (`Madhav:`, `Gomti:`, etc.) and describe visible physical actions (`sit`, `run`, `throw`, `catch`, `pull`, `lower_lantern`, `lift_pole`, `row_boat`, `climb`, `bless`).
+3. **Interactive Per-Character Voice Casting (CRITICAL):**
+   - Run `& "$env:USERPROFILE\.storycutout\storycutout.cmd" cast --story story.txt --style <preset> --json` (or `cast_story_voices`).
+   - Show the detected characters and Narrator with tailored Hindi open-source voice options (`kokoro_blend:*`, `kokoro:*`, `piper:*`, `hi:*`), and **ask the user which voice they want for each character** before creating the project (unless the user explicitly chose auto-cast).
+4. **Build Articulated Project Automatically:**
+   - Run `& "$env:USERPROFILE\.storycutout\storycutout.cmd" create --story story.txt --name <slug> --style <preset> --language hi-IN --voices-file voices.json --aspect <aspect> --output-resolution <quality>` (add `--render` for immediate MP4 export).
+   - Verify `characters` use `"rig": "cutout"` with `rigData`, `props[]` are materialized under `05_props/`, and `scenes[].keyframes[]` is populated before opening `/storycutout-edit` or running `/storycutout-export`.

@@ -125,6 +125,116 @@ BUILTIN_MOTIONS: dict[str, dict] = {
             {"t": 0.6, "bones": {"head": -12, "upper_torso": -6, "upper_arm_left": -28, "upper_arm_right": 28}},
         ],
     },
+    "squat": {
+        "id": "squat",
+        "loop": False,
+        "duration": 0.8,
+        "poseState": "stand",
+        "keyframes": [
+            {"t": 0.0, "bones": {"upper_torso": 8, "thigh_left": -32, "lower_leg_left": 38, "thigh_right": -32, "lower_leg_right": 38}},
+            {"t": 0.8, "bones": {"upper_torso": 14, "thigh_left": -42, "lower_leg_left": 48, "thigh_right": -42, "lower_leg_right": 48}},
+        ],
+    },
+    "throw": {
+        "id": "throw",
+        "loop": False,
+        "duration": 1.1,
+        "poseState": "stand",
+        "keyframes": [
+            {"t": 0.0, "bones": {"upper_torso": -12, "upper_arm_right": 48, "forearm_right": -38, "upper_arm_left": -22}},
+            {"t": 0.45, "bones": {"upper_torso": 16, "upper_arm_right": -108, "forearm_right": -12, "head": -4}},
+            {"t": 1.1, "bones": {"upper_torso": 8, "upper_arm_right": -64, "forearm_right": -18, "upper_arm_left": -18}},
+        ],
+    },
+    "catch": {
+        "id": "catch",
+        "loop": False,
+        "duration": 1.0,
+        "poseState": "stand",
+        "keyframes": [
+            {"t": 0.0, "bones": {"upper_torso": 10, "upper_arm_left": -58, "forearm_left": -22, "upper_arm_right": -64, "forearm_right": -24}},
+            {"t": 0.5, "bones": {"upper_torso": 6, "upper_arm_left": -68, "forearm_left": -32, "upper_arm_right": -74, "forearm_right": -34}},
+            {"t": 1.0, "bones": {"upper_torso": 2, "upper_arm_left": -42, "forearm_left": -75, "upper_arm_right": -46, "forearm_right": -78}},
+        ],
+    },
+    "pull": {
+        "id": "pull",
+        "loop": True,
+        "duration": 1.0,
+        "poseState": "stand",
+        "keyframes": [
+            {"t": 0.0, "bones": {"upper_torso": 10, "thigh_left": -34, "lower_leg_left": 40, "thigh_right": -34, "lower_leg_right": 40, "upper_arm_left": -74, "forearm_left": -24, "upper_arm_right": -78, "forearm_right": -22}},
+            {"t": 0.5, "bones": {"upper_torso": -18, "thigh_left": -28, "lower_leg_left": 34, "thigh_right": -28, "lower_leg_right": 34, "upper_arm_left": -38, "forearm_left": -86, "upper_arm_right": -40, "forearm_right": -88}},
+            {"t": 1.0, "bones": {"upper_torso": 10, "thigh_left": -34, "lower_leg_left": 40, "thigh_right": -34, "lower_leg_right": 40, "upper_arm_left": -74, "forearm_left": -24, "upper_arm_right": -78, "forearm_right": -22}},
+        ],
+    },
+    "lower_lantern": {
+        "id": "lower_lantern",
+        "loop": False,
+        "duration": 1.2,
+        "poseState": "sit",
+        "keyframes": [
+            {"t": 0.0, "bones": {"upper_torso": 4, "head": -4, "upper_arm_right": -92, "forearm_right": -24, "thigh_left": -78, "lower_leg_left": 82, "thigh_right": -78, "lower_leg_right": 82}},
+            {"t": 0.7, "bones": {"upper_torso": 22, "head": 14, "upper_arm_right": -48, "forearm_right": -10, "thigh_left": -78, "lower_leg_left": 82, "thigh_right": -78, "lower_leg_right": 82}},
+            {"t": 1.2, "bones": {"upper_torso": 20, "head": 12, "upper_arm_right": -42, "forearm_right": -8, "thigh_left": -78, "lower_leg_left": 82, "thigh_right": -78, "lower_leg_right": 82}},
+        ],
+    },
+    "lift_pole": {
+        "id": "lift_pole",
+        "loop": False,
+        "duration": 1.2,
+        "poseState": "stand",
+        "keyframes": [
+            {"t": 0.0, "bones": {"upper_torso": 16, "upper_arm_left": -42, "forearm_left": -45, "upper_arm_right": -48, "forearm_right": -40}},
+            {"t": 0.65, "bones": {"upper_torso": -4, "upper_arm_left": -96, "forearm_left": -24, "upper_arm_right": -102, "forearm_right": -20, "head": -6}},
+            {"t": 1.2, "bones": {"upper_torso": 2, "upper_arm_left": -84, "forearm_left": -32, "upper_arm_right": -90, "forearm_right": -28}},
+        ],
+    },
+    "row_boat": {
+        "id": "row_boat",
+        "loop": True,
+        "duration": 1.2,
+        "poseState": "sit",
+        "keyframes": [
+            {"t": 0.0, "bones": {"upper_torso": 16, "head": 4, "upper_arm_left": -78, "forearm_left": -22, "upper_arm_right": -80, "forearm_right": -24, "thigh_left": -78, "lower_leg_left": 82, "thigh_right": -78, "lower_leg_right": 82}},
+            {"t": 0.6, "bones": {"upper_torso": -14, "head": -4, "upper_arm_left": -32, "forearm_left": -76, "upper_arm_right": -34, "forearm_right": -78, "thigh_left": -78, "lower_leg_left": 82, "thigh_right": -78, "lower_leg_right": 82}},
+            {"t": 1.2, "bones": {"upper_torso": 16, "head": 4, "upper_arm_left": -78, "forearm_left": -22, "upper_arm_right": -80, "forearm_right": -24, "thigh_left": -78, "lower_leg_left": 82, "thigh_right": -78, "lower_leg_right": 82}},
+        ],
+    },
+    "climb": {
+        "id": "climb",
+        "loop": True,
+        "duration": 1.0,
+        "poseState": "climb",
+        "keyframes": [
+            {"t": 0.0, "bones": {"upper_torso": 10, "thigh_left": -48, "lower_leg_left": 56, "thigh_right": 8, "lower_leg_right": 14, "upper_arm_left": -35, "forearm_left": -32, "upper_arm_right": 14, "forearm_right": -25}},
+            {"t": 0.5, "bones": {"upper_torso": 10, "thigh_left": 8, "lower_leg_left": 14, "thigh_right": -48, "lower_leg_right": 56, "upper_arm_left": 14, "forearm_left": -25, "upper_arm_right": -35, "forearm_right": -32}},
+            {"t": 1.0, "bones": {"upper_torso": 10, "thigh_left": -48, "lower_leg_left": 56, "thigh_right": 8, "lower_leg_right": 14, "upper_arm_left": -35, "forearm_left": -32, "upper_arm_right": 14, "forearm_right": -25}},
+        ],
+    },
+    "bless": {
+        "id": "bless",
+        "loop": False,
+        "duration": 1.2,
+        "poseState": "stand",
+        "keyframes": [
+            {"t": 0.0, "bones": {"upper_torso": 2, "head": 4, "upper_arm_right": -25, "forearm_right": -25}},
+            {"t": 0.6, "bones": {"upper_torso": 8, "head": 10, "upper_arm_right": -84, "forearm_right": -16}},
+            {"t": 1.2, "bones": {"upper_torso": 6, "head": 8, "upper_arm_right": -78, "forearm_right": -20}},
+        ],
+    },
+    "react_listen": {
+        "id": "react_listen",
+        "loop": True,
+        "duration": 2.2,
+        "poseState": "stand",
+        "keyframes": [
+            {"t": 0.0, "bones": {"head": 0, "upper_torso": 0}},
+            {"t": 0.9, "bones": {"head": 5, "upper_torso": 1}},
+            {"t": 1.5, "bones": {"head": -3, "upper_torso": 0}},
+            {"t": 2.2, "bones": {"head": 0, "upper_torso": 0}},
+        ],
+    },
 }
 
 

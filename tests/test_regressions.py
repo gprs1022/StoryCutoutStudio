@@ -129,6 +129,96 @@ class Regressions(unittest.TestCase):
         self.assertEqual(result['scenes'][1]['timeOfDay'], 'dawn')
         self.assertEqual(result['locations'][1]['kind'], 'interior')
 
+    def test_narrated_action_story_generates_cutout_rigs_props_and_timed_acting(self):
+        story = (
+            "Scene: River Pond Night Mist\n"
+            "कथावाचक: माधव नदी किनारे बैठकर गोल पत्थर देख रहा था।\n"
+            "कथावाचक: माधव ने नाव की ओर रस्सी फेंकी और गोमती ने लालटेन झुकाई।\n"
+            "गोमती: माधव, चप्पू चलाकर किनारे आ रही हूँ!\n"
+            "Scene: Village Dawn Clear\n"
+            "कथावाचक: दोनों सीढ़ियाँ चढ़कर घर पहुँचे और माँ ने गोमती के सिर पर हाथ रखा।\n"
+        )
+        with tempfile.TemporaryDirectory() as tmp, mock.patch('agents.orchestrator.resolve_execution_plan', return_value={}), mock.patch.object(knowledge, 'record_asset_feedback'):
+            pdir = project_store.create_project_tree('neeli-action-regression', base_dir=Path(tmp))
+            state = ProductionOrchestrator(pdir).run_pipeline(story, execute_render=False)
+            self.assertEqual(state['status'], 'completed')
+            project = json.loads((pdir / 'project.json').read_text(encoding='utf-8'))
+            self.assertEqual(project['characters']['narrator']['visible'], False)
+            self.assertIn('madhav', project['characters'])
+            self.assertIn('gomti', project['characters'])
+            self.assertEqual(project['characters']['madhav']['rig'], 'cutout')
+            self.assertGreaterEqual(len(project['characters']['madhav']['rigData']['bones']), 32)
+            # Narrated scenes must produce dense timed acting keyframes & movable props (never 0 keyframes)
+            s1, s2 = project['scenes'][0], project['scenes'][1]
+            self.assertGreater(len(s1['keyframes']), 10)
+            self.assertGreater(len(s2['keyframes']), 6)
+            prop_kinds = {p['kind'] for p in s1.get('props', [])}
+            self.assertTrue({'boat', 'lantern', 'rope'}.issubset(prop_kinds))
+            self.assertEqual(s1['placements']['gomti'].get('ridePropId'), 'boat')
+            self.assertTrue(any(k.get('poseState') == 'sit' for k in s1['keyframes']))
+            self.assertTrue(any(k.get('poseState') == 'climb' for k in s2['keyframes']))
+            # Narrator voiceover must have zero character viseme cues; Gomti's dialogue must have visemes
+            narr_seg = next(seg for seg in s1['segments'] if seg['who'] == 'narrator')
+            gomti_seg = next(seg for seg in s1['segments'] if seg['who'] == 'gomti')
+            self.assertEqual(narr_seg['visemes'], [])
+            self.assertTrue(len(gomti_seg['visemes']) > 0)
+
+    def test_engine_switch_persistence_and_quality_aliases(self):
+        import config as cfg_mod
+
+        self.assertEqual(cfg_mod.normalize_quality('1080p'), 'hd')
+        self.assertEqual(cfg_mod.normalize_quality('720p'), 'preview')
+        self.assertEqual(cfg_mod.normalize_quality('2160p'), '4k')
+        with self.assertRaises(ValueError):
+            cfg_mod.normalize_quality('invalid-res')
+
+        with tempfile.TemporaryDirectory() as tmp:
+            res = cfg_mod.save_execution_config(render_engine='fast_canvas', mode='local_cpu', project_dir=Path(tmp))
+            self.assertTrue(res['ok'])
+            self.assertEqual(res['scope'], 'project')
+            self.assertEqual(res['requestedEngine'], 'fast_canvas')
+            self.assertEqual(res['activeEngine'], 'fast_canvas')
+            self.assertEqual(res['activeMode'], 'local_cpu')
+            self.assertTrue(Path(res['configPath']).is_file())
+            with self.assertRaises(ValueError):
+                cfg_mod.save_execution_config(render_engine='bogus_engine', project_dir=Path(tmp))
+
+    def test_universal_hindi_markdown_and_arbitrary_devanagari_names(self):
+        from agents.story_analysis import analyze_story_to_screenplay
+
+        story = (
+            "# **रहस्य**\n"
+            "**शैली:** हॉरर\n"
+            "## **मुख्य किरदार**\n"
+            "- **सविता:** गाँव की महिला।\n"
+            "- **बिरजू:** सविता का दोस्त, मेहनती युवक।\n"
+            "- **हरिराम:** गाँव का बुजुर्ग।\n"
+            "## **सीन 1 — तालाब के पास, रात**\n"
+            "**बैकग्राउंड:** कोहरा और चाँदनी।\n"
+            "**सविता:** बिरजू, हरिराम ने क्या बताया था?\n"
+            "**बिरजू:** मुझे नहीं पता।\n"
+            "## **सीन 2 — आखिरी सच**\n"
+            "**तांत्रिक:** कौन है वहाँ?\n"
+            "## **एनिमेशन के लिए आवश्यक बैकग्राउंड**\n"
+            "1. तालाब।\n"
+        )
+        sp = analyze_story_to_screenplay(story)
+        chars = {c['id']: c for c in sp['characters']}
+        self.assertIn('savita', chars)
+        self.assertIn('biraju', chars)
+        self.assertIn('hariram', chars)
+        self.assertIn('tantrik', chars)
+        self.assertEqual(chars['savita']['gender'], 'female')
+        self.assertEqual(chars['biraju']['gender'], 'male')
+        self.assertEqual(chars['hariram']['ageGroup'], 'elder')
+        self.assertEqual(chars['tantrik']['role'], 'sage')
+        self.assertEqual(len(sp['scenes']), 2)
+        self.assertEqual(sp['scenes'][0]['locationId'], 'pond-night-fog')
+        # Scene 1 cast should not include hariram just because Savita mentioned his name in dialogue
+        self.assertEqual(sp['scenes'][0]['cast'], ['savita', 'biraju'])
+        # Scene 2 heading has no explicit location keyword -> inherits pond-night-fog
+        self.assertEqual(sp['scenes'][1]['locationId'], 'pond-night-fog')
+
 
 if __name__ == '__main__':
     unittest.main()

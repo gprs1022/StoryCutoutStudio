@@ -18,6 +18,30 @@ import {
 
 type InspectorTab = 'scene' | 'character' | 'subtitles' | 'story';
 
+interface VoiceCatalogEntry {
+  id: string;
+  label: string;
+  lang: string;
+  provider: string;
+  category: string;
+  installed: boolean;
+  setupHint?: string | null;
+  defaultPitch: number;
+  defaultSpeed: number;
+  roles?: string[];
+  description?: string;
+}
+
+interface CastSuggestion {
+  id: string;
+  name: string;
+  gender: string;
+  ageGroup: string;
+  role: string;
+  recommendedVoice: string;
+  options: Array<{ id: string; label: string; installed: boolean; setupHint?: string | null }>;
+}
+
 function formatTimecode(sec: number): string {
   const m = Math.floor(sec / 60);
   const s = Math.floor(sec % 60);
@@ -36,9 +60,16 @@ export const FrameEditor: React.FC = () => {
   const [activeTab, setActiveTab] = useState<InspectorTab>('scene');
   const [timelineZoom, setTimelineZoom] = useState(1);
   const [exportQuality, setExportQuality] = useState<QualityPreset>('hd');
+  const [renderEngine, setRenderEngine] = useState<'auto' | 'threejs' | 'fast_canvas' | 'remotion'>('auto');
+  const [activeEngineLabel, setActiveEngineLabel] = useState<string>('');
   const [isExporting, setIsExporting] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
   const [storyDraft, setStoryDraft] = useState('');
+  const [voiceCatalog, setVoiceCatalog] = useState<VoiceCatalogEntry[]>([]);
+  const [storyCast, setStoryCast] = useState<CastSuggestion[]>([]);
+  const [storyVoices, setStoryVoices] = useState<Record<string, string>>({});
+  const [isAuditioning, setIsAuditioning] = useState(false);
+  const [auditionPlayer, setAuditionPlayer] = useState<{ voice: string; url: string } | null>(null);
   const [undoStack, setUndoStack] = useState<StoryProject[]>([]);
   const [redoStack, setRedoStack] = useState<StoryProject[]>([]);
   const [status, setStatus] = useState('Ready');
@@ -61,6 +92,25 @@ export const FrameEditor: React.FC = () => {
         setSelectedChar(firstChar);
       })
       .catch((err) => setStatus(`Error: ${err.message}`));
+
+    fetch('/api/engine')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((eng) => {
+        if (eng && eng.ok) {
+          setRenderEngine((eng.requestedEngine || 'auto') as 'auto' | 'threejs' | 'fast_canvas' | 'remotion');
+          setActiveEngineLabel(eng.activeEngine || '');
+        }
+      })
+      .catch(() => {});
+
+    fetch('/api/voices')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((res) => {
+        if (res && res.ok && Array.isArray(res.voices)) {
+          setVoiceCatalog(res.voices);
+        }
+      })
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -295,17 +345,37 @@ export const FrameEditor: React.FC = () => {
     }
   };
 
+  const switchEngine = async (nextEngine: 'auto' | 'threejs' | 'fast_canvas' | 'remotion') => {
+    setRenderEngine(nextEngine);
+    try {
+      const res = await fetch('/api/engine', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ engine: nextEngine }),
+      });
+      const data = await res.json();
+      if (res.ok && data.ok) {
+        setActiveEngineLabel(data.activeEngine || nextEngine);
+        setStatus(`Render engine set to ${data.requestedEngine} (active: ${data.activeEngine})`);
+      } else {
+        setStatus(`Engine switch failed: ${data.error || res.statusText}`);
+      }
+    } catch (err) {
+      setStatus(`Engine switch failed: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  };
+
   const exportVideo = async () => {
     if (isExporting) return;
     const saved = await saveProject();
     if (!saved) return;
     setIsExporting(true);
-    setStatus(`Exporting ${exportQuality.toUpperCase()}...`);
+    setStatus(`Exporting ${exportQuality.toUpperCase()} (${renderEngine})...`);
     try {
       const res = await fetch('/api/export', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ quality: exportQuality, aspect: project.aspect }),
+        body: JSON.stringify({ quality: exportQuality, aspect: project.aspect, engine: renderEngine }),
       });
       const data = await res.json();
       if (data.cancelled) {
@@ -331,6 +401,59 @@ export const FrameEditor: React.FC = () => {
     }
   };
 
+  const auditionVoice = async (voiceId: string, sampleText?: string) => {
+    if (!voiceId || isAuditioning) return;
+    setIsAuditioning(true);
+    setStatus(`Auditioning ${voiceId}...`);
+    try {
+      const res = await fetch('/api/voices/audition', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          voice: voiceId,
+          text: sampleText || 'नमस्ते! मैं इस कहानी की आवाज़ हूँ। सुनिए और बताइए कैसी लगी।',
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        setStatus(`Audition failed: ${data.error || res.statusText}`);
+      } else {
+        setAuditionPlayer({ voice: voiceId, url: `${data.wavUrl}?t=${Date.now()}` });
+        setStatus(`Playing sample: ${voiceId}`);
+      }
+    } catch (err) {
+      setStatus(`Audition failed: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setIsAuditioning(false);
+    }
+  };
+
+  const detectStoryVoices = async () => {
+    if (!storyDraft.trim()) return;
+    setStatus('Detecting story characters for voice casting...');
+    try {
+      const res = await fetch('/api/voices/cast', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ story: storyDraft, stylePreset: project.stylePreset || 'indian-2d-katha' }),
+      });
+      const data = await res.json();
+      if (res.ok && data.ok && Array.isArray(data.characters)) {
+        setStoryCast(data.characters);
+        const initial: Record<string, string> = {};
+        for (const ch of data.characters) {
+          initial[ch.id] = storyVoices[ch.id] || ch.recommendedVoice;
+        }
+        setStoryVoices(initial);
+        setStatus(`Detected ${data.characters.length} roles. Pick voices below, then generate!`);
+      } else {
+        setStatus(`Voice detection failed: ${data.error || res.statusText}`);
+      }
+    } catch (err) {
+      setStatus(`Voice detection failed: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  };
+
   const generateFullAnimation = async () => {
     if (!storyDraft.trim() || isGenerating) return;
     setIsGenerating(true);
@@ -346,6 +469,8 @@ export const FrameEditor: React.FC = () => {
           mode: project.mode || 'automatic',
           quality: exportQuality,
           aspect: project.aspect,
+          engine: renderEngine,
+          voices: storyVoices,
         }),
       });
       const data = await res.json();
@@ -450,6 +575,17 @@ export const FrameEditor: React.FC = () => {
             <option value="hd">Full HD 1080p</option>
             <option value="4k">4K Ultra 2160p</option>
             <option value="8k">8K Master</option>
+          </select>
+          <select
+            title={`Render Engine${activeEngineLabel ? ` (resolved: ${activeEngineLabel})` : ''}`}
+            value={renderEngine}
+            onChange={(e) => switchEngine(e.target.value as 'auto' | 'threejs' | 'fast_canvas' | 'remotion')}
+            style={selectStyle}
+          >
+            <option value="auto">Engine: Auto</option>
+            <option value="threejs">Engine: Three.js</option>
+            <option value="fast_canvas">Engine: Fast Canvas</option>
+            <option value="remotion">Engine: Remotion</option>
           </select>
           <button onClick={saveProject} style={btnSecondary} disabled={isExporting}>
             Save
@@ -872,6 +1008,102 @@ export const FrameEditor: React.FC = () => {
                   </label>
                 </div>
 
+                <div style={{ borderTop: '1px solid #1c2333', paddingTop: 10 }}>
+                  <div style={{ fontSize: 12, fontWeight: 600, color: '#34d399', marginBottom: 6 }}>
+                    Voice Studio ({activeCharConfig?.name || activeChar})
+                  </div>
+                  <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                    <select
+                      value={activeCharConfig?.voice || 'kokoro_blend:hero_young'}
+                      onChange={(e) => {
+                        const vid = e.target.value;
+                        const entry = voiceCatalog.find((v) => v.id === vid);
+                        commitProject((p) => ({
+                          ...p,
+                          characters: {
+                            ...p.characters,
+                            [activeChar]: {
+                              ...p.characters[activeChar],
+                              voice: vid,
+                              pitch: entry ? entry.defaultPitch : (p.characters[activeChar]?.pitch ?? 0),
+                              speed: entry ? entry.defaultSpeed : (p.characters[activeChar]?.speed ?? 1),
+                            },
+                          },
+                        }));
+                      }}
+                      style={{ ...inputStyle, flex: 1, marginTop: 0 }}
+                    >
+                      {voiceCatalog.length > 0 ? (
+                        voiceCatalog.map((v) => (
+                          <option key={v.id} value={v.id} disabled={!v.installed}>
+                            {v.label} {v.installed ? '' : '(Not installed)'}
+                          </option>
+                        ))
+                      ) : (
+                        <option value={activeCharConfig?.voice || 'kokoro:hf_alpha'}>
+                          {activeCharConfig?.voice || 'kokoro:hf_alpha'}
+                        </option>
+                      )}
+                    </select>
+                    <button
+                      onClick={() => auditionVoice(activeCharConfig?.voice || 'kokoro:hf_alpha')}
+                      disabled={isAuditioning}
+                      style={{ ...btnTransport, padding: '6px 8px', whiteSpace: 'nowrap' }}
+                      title="Play Hindi voice sample"
+                    >
+                      ▶ Test
+                    </button>
+                  </div>
+                  {auditionPlayer && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 3, background: '#10141f', padding: 6, borderRadius: 4, marginTop: 6 }}>
+                      <span style={{ fontSize: 10, color: '#94a3b8' }}>Preview: {auditionPlayer.voice}</span>
+                      <audio controls autoPlay src={auditionPlayer.url} style={{ width: '100%', height: 28 }} />
+                    </div>
+                  )}
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 6 }}>
+                    <label style={labelStyle}>
+                      Pitch ({(activeCharConfig?.pitch ?? 0).toFixed(1)})
+                      <input
+                        type="range"
+                        min={-8}
+                        max={8}
+                        step={0.5}
+                        value={activeCharConfig?.pitch ?? 0}
+                        onChange={(e) =>
+                          commitProject((p) => ({
+                            ...p,
+                            characters: {
+                              ...p.characters,
+                              [activeChar]: { ...p.characters[activeChar], pitch: Number(e.target.value) },
+                            },
+                          }))
+                        }
+                        style={{ width: '100%' }}
+                      />
+                    </label>
+                    <label style={labelStyle}>
+                      Speed ({(activeCharConfig?.speed ?? 1).toFixed(2)}x)
+                      <input
+                        type="range"
+                        min={0.7}
+                        max={1.4}
+                        step={0.02}
+                        value={activeCharConfig?.speed ?? 1}
+                        onChange={(e) =>
+                          commitProject((p) => ({
+                            ...p,
+                            characters: {
+                              ...p.characters,
+                              [activeChar]: { ...p.characters[activeChar], speed: Number(e.target.value) },
+                            },
+                          }))
+                        }
+                        style={{ width: '100%' }}
+                      />
+                    </label>
+                  </div>
+                </div>
+
                 {rigBones.length > 0 && (
                   <div style={{ borderTop: '1px solid #1c2333', paddingTop: 10 }}>
                     <div style={{ fontSize: 12, fontWeight: 600, color: '#60a5fa', marginBottom: 6 }}>
@@ -993,18 +1225,64 @@ export const FrameEditor: React.FC = () => {
               <>
                 <div style={{ fontSize: 12, fontWeight: 700, color: '#fbbf24' }}>Autonomous Story-to-Animation</div>
                 <textarea
-                  rows={8}
+                  rows={7}
                   placeholder="Paste Hindi, Hinglish, or English story here (e.g. Ramesh: Raat ko peepal ke paas koi hai!)..."
                   value={storyDraft}
                   onChange={(e) => setStoryDraft(e.target.value)}
                   style={{ ...inputStyle, resize: 'vertical' }}
                 />
                 <button
+                  onClick={detectStoryVoices}
+                  disabled={!storyDraft.trim()}
+                  style={{ ...btnSecondary, width: '100%', padding: '7px 10px', fontSize: 12 }}
+                >
+                  1. Detect Characters & Choose Voices
+                </button>
+                {storyCast.length > 0 && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6, background: '#090c12', border: '1px solid #1c2333', borderRadius: 6, padding: 8 }}>
+                    <div style={{ fontSize: 11, fontWeight: 700, color: '#34d399' }}>Character Voice Casting</div>
+                    {auditionPlayer && (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 3, background: '#10141f', padding: 6, borderRadius: 4 }}>
+                        <span style={{ fontSize: 10, color: '#94a3b8' }}>Preview: {auditionPlayer.voice}</span>
+                        <audio controls autoPlay src={auditionPlayer.url} style={{ width: '100%', height: 28 }} />
+                      </div>
+                    )}
+                    {storyCast.map((ch) => (
+                      <div key={ch.id} style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+                        <span style={{ fontSize: 11, color: '#cbd5e1' }}>
+                          {ch.name} ({ch.gender} · {ch.role})
+                        </span>
+                        <div style={{ display: 'flex', gap: 4 }}>
+                          <select
+                            value={storyVoices[ch.id] || ch.recommendedVoice}
+                            onChange={(e) => setStoryVoices((prev) => ({ ...prev, [ch.id]: e.target.value }))}
+                            style={{ ...inputStyle, flex: 1, marginTop: 0, fontSize: 11 }}
+                          >
+                            {(voiceCatalog.length > 0 ? voiceCatalog : ch.options).map((opt) => (
+                              <option key={opt.id} value={opt.id} disabled={!opt.installed}>
+                                {opt.label} {opt.installed ? '' : '(Install needed)'}
+                              </option>
+                            ))}
+                          </select>
+                          <button
+                            onClick={() => auditionVoice(storyVoices[ch.id] || ch.recommendedVoice)}
+                            disabled={isAuditioning}
+                            style={{ ...btnTransport, padding: '4px 7px' }}
+                            title="Test voice"
+                          >
+                            ▶
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                <button
                   onClick={generateFullAnimation}
                   disabled={isGenerating || !storyDraft.trim()}
                   style={{ ...btnPrimary, width: '100%', padding: '10px 12px', fontSize: 13 }}
                 >
-                  {isGenerating ? 'GENERATING ANIMATION...' : 'GENERATE FULL ANIMATION'}
+                  {isGenerating ? 'GENERATING ANIMATION...' : '2. GENERATE FULL ANIMATION'}
                 </button>
               </>
             )}

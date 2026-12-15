@@ -17,11 +17,18 @@ def apply_cinematography_and_vfx(scene: dict, screenplay_scene: dict, style_pres
             stype = sh.get("type", "wide")
             zoom_start = {"wide": 1.0, "medium": 1.32, "ots": 1.65, "closeup": 2.0, "reaction": 2.1}.get(stype, 1.25)
             zoom_end = zoom_start + (0.04 if stype == "wide" else 0.07)
+            raw_target = sh.get("who")
+            if not raw_target or str(raw_target).lower() in {"narrator", "sutradhar", "कथावाचक"}:
+                raw_target = sh.get("actor")
             shots_out.append({
                 "id": sh.get("shotId", f"{scene['id']}-shot-{i + 1}"),
                 "type": stype,
                 "start": s_t,
                 "end": e_t,
+                "motion": sh.get("motion"),
+                "poseState": sh.get("poseState"),
+                "actor": sh.get("actor") or raw_target,
+                "inBoat": bool(sh.get("inBoat")),
                 "camera": {
                     "zoomStart": zoom_start,
                     "zoomEnd": zoom_end,
@@ -31,7 +38,7 @@ def apply_cinematography_and_vfx(scene: dict, screenplay_scene: dict, style_pres
                     "shake": 0.06 if sh.get("emotion") == "scared" else 0.0,
                 },
                 "blurBackground": cam_style.get("backgroundBlurPx", 0) if stype in {"closeup", "ots", "reaction"} else 0,
-                "focusTarget": sh.get("who"),
+                "focusTarget": raw_target,
             })
 
     vfx_list = list(scene.get("vfx") or [])

@@ -1,4 +1,5 @@
 import http from 'node:http';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -27,6 +28,7 @@ const VALID_ASPECTS = new Set(['9:16', '16:9', '1:1']);
 const VALID_QUALITIES = new Set(['preview', 'hd', '4k', '8k']);
 const VALID_MODES = new Set(['automatic', 'director']);
 const VALID_PRESETS = new Set(['tholu-mythological', 'indian-2d-katha', 'vector-suspense']);
+const VALID_ENGINES = new Set(['auto', 'threejs', 'fast_canvas', 'remotion']);
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -119,6 +121,15 @@ function syncProjectJson(orig, updated) {
     orig.fps = updated.fps;
   }
 
+  if (updated.characters && typeof updated.characters === 'object' && orig.characters && typeof orig.characters === 'object') {
+    for (const [cid, uChar] of Object.entries(updated.characters)) {
+      if (!uChar || !orig.characters[cid]) continue;
+      if (typeof uChar.voice === 'string' && uChar.voice) orig.characters[cid].voice = uChar.voice;
+      if (typeof uChar.pitch === 'number') orig.characters[cid].pitch = uChar.pitch;
+      if (typeof uChar.speed === 'number') orig.characters[cid].speed = uChar.speed;
+    }
+  }
+
   orig.scenes = updated.scenes.map((u) => {
     const baseId = String(u.id || '').replace(/-(a|b|copy-\d+)$/, '');
     const prev = origById.get(u.id) || origById.get(baseId) || {};
@@ -182,6 +193,53 @@ function spawnPython(pyArgs) {
 const server = http.createServer(async (req, res) => {
   const urlPath = (req.url || '/').split('?')[0];
 
+  if (urlPath === '/api/engine' && req.method === 'GET') {
+    const child = spawnPython([studioPy, 'engine', 'show', '--project', projectPath]);
+    let stdout = '';
+    child.stdout.on('data', (d) => (stdout += d.toString()));
+    child.on('error', (err) => sendJson(res, 500, { ok: false, error: String(err) }));
+    child.on('close', () => {
+      try {
+        return sendJson(res, 200, JSON.parse(stdout));
+      } catch {
+        return sendJson(res, 500, { ok: false, error: 'Failed to inspect engine configuration' });
+      }
+    });
+    return;
+  }
+
+  if (urlPath === '/api/engine' && req.method === 'POST') {
+    try {
+      const body = await readBody(req, 64 * 1024);
+      const parsed = JSON.parse(body || '{}');
+      const engine = parsed.engine ? String(parsed.engine) : 'show';
+      if (engine !== 'show' && !VALID_ENGINES.has(engine)) {
+        return sendJson(res, 400, { ok: false, error: `Invalid engine: ${engine}` });
+      }
+      const cliArgs = [studioPy, 'engine', engine];
+      if (parsed.scope === 'project') {
+        cliArgs.push('--project', projectPath);
+      }
+      const child = spawnPython(cliArgs);
+      let stdout = '';
+      let stderr = '';
+      child.stdout.on('data', (d) => (stdout += d.toString()));
+      child.stderr.on('data', (d) => (stderr += d.toString()));
+      child.on('error', (err) => sendJson(res, 500, { ok: false, error: String(err) }));
+      child.on('close', (code) => {
+        if (code !== 0) return sendJson(res, 500, { ok: false, error: stderr || stdout || `Exited ${code}` });
+        try {
+          return sendJson(res, 200, JSON.parse(stdout));
+        } catch {
+          return sendJson(res, 500, { ok: false, error: 'Failed to parse engine switch response' });
+        }
+      });
+    } catch (err) {
+      return sendJson(res, 400, { ok: false, error: String(err) });
+    }
+    return;
+  }
+
   if (urlPath === '/api/hardware' && req.method === 'GET') {
     const hwScript = path.resolve(path.dirname(studioPy), 'hardware.py');
     const child = spawnPython([hwScript]);
@@ -198,6 +256,89 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  if (urlPath === '/api/voices' && req.method === 'GET') {
+    const child = spawnPython([studioPy, 'voices', '--json']);
+    let stdout = '';
+    let stderr = '';
+    child.stdout.on('data', (d) => (stdout += d.toString()));
+    child.stderr.on('data', (d) => (stderr += d.toString()));
+    child.on('error', (err) => sendJson(res, 500, { ok: false, error: String(err) }));
+    child.on('close', (code) => {
+      if (code !== 0) return sendJson(res, 500, { ok: false, error: stderr || stdout || `Exited ${code}` });
+      try {
+        return sendJson(res, 200, JSON.parse(stdout));
+      } catch {
+        return sendJson(res, 500, { ok: false, error: 'Failed to parse voices catalog' });
+      }
+    });
+    return;
+  }
+
+  if (urlPath === '/api/voices/cast' && req.method === 'POST') {
+    try {
+      const body = await readBody(req, 512 * 1024);
+      const parsed = JSON.parse(body || '{}');
+      const storyText = String(parsed.story || '').trim();
+      if (!storyText) return sendJson(res, 400, { ok: false, error: 'story text is required' });
+      const stylePreset = VALID_PRESETS.has(parsed.stylePreset) ? parsed.stylePreset : 'indian-2d-katha';
+      fs.mkdirSync(outDir, { recursive: true });
+      const tmpStory = path.join(outDir, `cast_preview_${Date.now()}.txt`);
+      fs.writeFileSync(tmpStory, storyText, 'utf-8');
+      const child = spawnPython([studioPy, 'cast', '--story', tmpStory, '--style', stylePreset, '--json']);
+      let stdout = '';
+      let stderr = '';
+      child.stdout.on('data', (d) => (stdout += d.toString()));
+      child.stderr.on('data', (d) => (stderr += d.toString()));
+      child.on('error', (err) => {
+        fs.rmSync(tmpStory, { force: true });
+        sendJson(res, 500, { ok: false, error: String(err) });
+      });
+      child.on('close', (code) => {
+        fs.rmSync(tmpStory, { force: true });
+        if (code !== 0) return sendJson(res, 500, { ok: false, error: stderr || stdout || `Exited ${code}` });
+        try {
+          return sendJson(res, 200, JSON.parse(stdout));
+        } catch {
+          return sendJson(res, 500, { ok: false, error: 'Failed to parse cast response' });
+        }
+      });
+    } catch (err) {
+      return sendJson(res, 400, { ok: false, error: String(err) });
+    }
+    return;
+  }
+
+  if (urlPath === '/api/voices/audition' && req.method === 'POST') {
+    try {
+      const body = await readBody(req, 32 * 1024);
+      const parsed = JSON.parse(body || '{}');
+      const voice = String(parsed.voice || '').trim();
+      const text = String(parsed.text || 'नमस्ते! मैं इस कहानी की आवाज़ हूँ। सुनिए और बताइए कैसी लगी।').trim();
+      if (!voice) return sendJson(res, 400, { ok: false, error: 'voice ID is required' });
+      const audDir = path.join(outDir, 'audition_cache');
+      fs.mkdirSync(audDir, { recursive: true });
+      const key = crypto.createHash('sha256').update(`${voice}\0${text}`).digest('hex').slice(0, 16);
+      const wavName = `aud_${key}.wav`;
+      const wavPath = path.join(audDir, wavName);
+      if (fs.existsSync(wavPath)) {
+        return sendJson(res, 200, { ok: true, voice, wavUrl: `/audition_cache/${wavName}` });
+      }
+      const child = spawnPython([studioPy, 'voices', '--audition', voice, '--text', text, '--out', wavPath]);
+      let stdout = '';
+      let stderr = '';
+      child.stdout.on('data', (d) => (stdout += d.toString()));
+      child.stderr.on('data', (d) => (stderr += d.toString()));
+      child.on('error', (err) => sendJson(res, 500, { ok: false, error: String(err) }));
+      child.on('close', (code) => {
+        if (code !== 0) return sendJson(res, 500, { ok: false, error: stderr || stdout || `Exited ${code}` });
+        return sendJson(res, 200, { ok: true, voice, wavUrl: `/audition_cache/${wavName}` });
+      });
+    } catch (err) {
+      return sendJson(res, 400, { ok: false, error: String(err) });
+    }
+    return;
+  }
+
   if (urlPath === '/api/generate' && req.method === 'POST') {
     if (activeExportChild) return sendJson(res, 409, { ok: false, error: 'A render or generation is already running' });
     try {
@@ -211,13 +352,19 @@ const server = http.createServer(async (req, res) => {
       const mode = VALID_MODES.has(parsed.mode) ? parsed.mode : 'automatic';
       const quality = VALID_QUALITIES.has(parsed.quality) ? parsed.quality : 'hd';
       const aspect = VALID_ASPECTS.has(parsed.aspect) ? parsed.aspect : '16:9';
+      const engine = VALID_ENGINES.has(parsed.engine) ? parsed.engine : 'auto';
       const name = `${String(parsed.title || 'generated-story').replace(/[^a-zA-Z0-9_-]+/g, '-')}-${Date.now()}`;
 
       const storyFile = path.join(outDir, 'input_story.txt');
       fs.mkdirSync(outDir, { recursive: true });
       fs.writeFileSync(storyFile, storyText, 'utf-8');
 
-      const genArgs = [studioPy, 'create', '--story', storyFile, '--name', name, '--style', stylePreset, '--mode', mode, '--output-resolution', quality, '--aspect', aspect, '--render'];
+      const genArgs = [studioPy, 'create', '--story', storyFile, '--name', name, '--style', stylePreset, '--mode', mode, '--output-resolution', quality, '--aspect', aspect, '--engine', engine, '--render'];
+      if (parsed.voices && typeof parsed.voices === 'object' && Object.keys(parsed.voices).length > 0) {
+        const voicesFile = path.join(outDir, 'voice_overrides.json');
+        atomicWriteJson(voicesFile, parsed.voices);
+        genArgs.push('--voices-file', voicesFile);
+      }
       const child = spawnPython(genArgs);
       activeExportChild = child;
       activeExportCancelled = false;
@@ -310,12 +457,18 @@ const server = http.createServer(async (req, res) => {
       const parsed = JSON.parse(body || '{}');
       const quality = parsed.quality || 'hd';
       const aspect = parsed.aspect || '9:16';
+      const engine = parsed.engine;
       if (!VALID_QUALITIES.has(quality) || !VALID_ASPECTS.has(aspect)) {
         return sendJson(res, 400, { ok: false, error: 'Invalid quality or aspect ratio' });
       }
+      if (engine && !VALID_ENGINES.has(engine)) {
+        return sendJson(res, 400, { ok: false, error: 'Invalid render engine' });
+      }
 
       activeExportCancelled = false;
-      const child = spawnPython([studioPy, 'render', projectPath, '--out', outDir, '--quality', quality, '--aspect', aspect, '--from-resolved']);
+      const exportArgs = [studioPy, 'render', projectPath, '--out', outDir, '--quality', quality, '--aspect', aspect, '--from-resolved'];
+      if (engine) exportArgs.push('--engine', engine);
+      const child = spawnPython(exportArgs);
       activeExportChild = child;
 
       let stdout = '';
@@ -367,8 +520,12 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 200, { ok: true, cancelled: true });
   }
 
-  if (urlPath.startsWith('/audio/') || urlPath.startsWith('/assets/')) {
-    const subRoot = urlPath.startsWith('/audio/') ? path.join(outDir, 'audio') : path.join(outDir, 'assets');
+  if (urlPath.startsWith('/audio/') || urlPath.startsWith('/assets/') || urlPath.startsWith('/audition_cache/')) {
+    const subRoot = urlPath.startsWith('/audio/')
+      ? path.join(outDir, 'audio')
+      : urlPath.startsWith('/audition_cache/')
+        ? path.join(outDir, 'audition_cache')
+        : path.join(outDir, 'assets');
     const safeRel = urlPath.replace(/^\/+/, '');
     const target = path.resolve(outDir, safeRel);
     if (isInsideDir(target, subRoot) && serveFile(res, target)) return;

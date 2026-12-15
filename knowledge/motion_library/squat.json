@@ -1,0 +1,28 @@
+{
+  "id": "squat",
+  "loop": false,
+  "duration": 0.8,
+  "poseState": "stand",
+  "keyframes": [
+    {
+      "t": 0.0,
+      "bones": {
+        "upper_torso": 8,
+        "thigh_left": -32,
+        "lower_leg_left": 38,
+        "thigh_right": -32,
+        "lower_leg_right": 38
+      }
+    },
+    {
+      "t": 0.8,
+      "bones": {
+        "upper_torso": 14,
+        "thigh_left": -42,
+        "lower_leg_left": 48,
+        "thigh_right": -42,
+        "lower_leg_right": 48
+      }
+    }
+  ]
+}

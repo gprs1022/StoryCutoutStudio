@@ -14,6 +14,7 @@ for (const feature of [
   "jointStyle === 'tholu_rivet'",
   "poseState === 'submerged_water'",
   "poseState === 'sit'",
+  "poseState === 'climb'",
   "poseState === 'walk'",
   "poseState === 'lie'",
   'data-bone-id={bone.id}',

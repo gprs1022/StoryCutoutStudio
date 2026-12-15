@@ -1,5 +1,6 @@
 execution:
   mode: auto # auto | local_cpu | local_gpu | remote_mcp
+  render_engine: auto # auto | fast_canvas | threejs | remotion
   prefer_local: true
   allow_remote: true
   require_approval_for_paid_jobs: true

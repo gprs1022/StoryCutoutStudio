@@ -19,6 +19,8 @@ import knowledge
 import project_store
 
 EXPECTED_MCP_TOOLS = {
+    "detect_hardware",
+    "switch_render_engine",
     "create_animation_project",
     "analyze_story",
     "generate_screenplay",
@@ -148,12 +150,24 @@ class TestPhase15MCP34ToolsAndCLI(unittest.TestCase):
             self.assertEqual(sp["title"], "Test")
             pose = json.loads(mcp_server.generate_character_pose("walk", 0.225))
             self.assertIn("bones", pose)
+            with tempfile.TemporaryDirectory() as tmp_eng:
+                sw = json.loads(mcp_server.switch_render_engine(engine="fast_canvas", mode="local_cpu", project_dir=tmp_eng))
+                self.assertTrue(sw["ok"])
+                self.assertEqual(sw["activeEngine"], "fast_canvas")
 
     def test_studio_cli_create_and_validate(self):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
             story_txt = root / "story.txt"
             story_txt.write_text("Ramesh: Gaon mein aag lag gayi!\nMeera: Jaldi paani lao!", encoding="utf-8")
+            eng_res = subprocess.run(
+                [sys.executable, str(REPO_ROOT / "scripts" / "studio.py"), "engine", "fast_canvas", "--project", str(root)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(eng_res.returncode, 0, eng_res.stderr)
+            self.assertEqual(json.loads(eng_res.stdout)["activeEngine"], "fast_canvas")
             res = subprocess.run(
                 [sys.executable, str(REPO_ROOT / "scripts" / "studio.py"), "create", "--story", str(story_txt), "--name", "cli_smoke", "--style", "indian-2d-katha"],
                 capture_output=True,

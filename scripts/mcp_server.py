@@ -18,19 +18,28 @@ except ImportError as exc:
 from agents.acting import generate_scene_acting_keyframes
 from agents.backgrounds import extract_locations_from_story, generate_multilayer_location
 from agents.body_parts import generate_separated_body_parts
-from agents.character_design import extract_characters_from_story, generate_character_sheets
+from agents.character_design import build_story_voice_casting, extract_characters_from_story, generate_character_sheets
 from agents.cinematography import apply_cinematography_and_vfx
 from agents.orchestrator import ProductionOrchestrator
 from agents.qc import validate_character_package, validate_movie_project
 from agents.story_analysis import analyze_story_to_screenplay
 import audio_mix
-from config import resolve_execution_plan
+from config import resolve_execution_plan, save_execution_config
 import fla_importer
 from hardware import find_ffmpeg_executable, probe_system
 import knowledge
 import motion_library
 import project_store
 from providers.alignment.viseme_aligner import align_dialogue_line
+from providers.voice.voice_catalog import (
+    EDGE_NEURAL_VOICES,
+    INDIC_PARLER_VOICES,
+    KOKORO_BLENDED_VOICES,
+    PIPER_HINDI_VOICES,
+    is_voice_installed,
+    list_voice_catalog,
+    resolve_voice_defaults,
+)
 import rigging
 from studio import render_project
 from tts import KOKORO_VOICES, RATE, synthesize_line
@@ -49,13 +58,35 @@ def detect_hardware(check_services: bool = False) -> str:
 
 
 @mcp.tool()
+def switch_render_engine(engine: str = "show", mode: str = "", project_dir: str = "") -> str:
+    """Show or switch active render engine (auto | threejs | fast_canvas | remotion) and optional mode globally or per project."""
+    pdir = Path(project_dir) if project_dir else None
+    chosen_engine = None if engine in ("", "show") else engine
+    chosen_mode = mode or None
+    if chosen_engine is None and chosen_mode is None:
+        return _j(resolve_execution_plan(project_dir=pdir))
+    return _j(save_execution_config(render_engine=chosen_engine, mode=chosen_mode, project_dir=pdir))
+
+
+@mcp.tool()
 def list_voices() -> str:
-    """List available Kokoro-82M Hindi/English voices and eSpeak Hindi presets."""
+    """List full open-source Hindi/English voice collection (Kokoro blends/base, Piper, Indic Parler, eSpeak)."""
     from hindi_voices import PRESETS
     return _j({
+        "edge": {k: {"label": v["label"], "lang": v["lang"], "roles": v["roles"], "installed": is_voice_installed(k)[0]} for k, v in EDGE_NEURAL_VOICES.items()},
+        "piper": {k: {"label": v["label"], "lang": v["lang"], "roles": v["roles"], "installed": is_voice_installed(k)[0], "setupHint": is_voice_installed(k)[1]} for k, v in PIPER_HINDI_VOICES.items()},
         "kokoro": {k: {"label": v[0], "lang": v[1]} for k, v in KOKORO_VOICES.items()},
+        "kokoro_blend": {k: {"label": v["label"], "lang": v["lang"], "roles": v["roles"], "installed": is_voice_installed(k)[0]} for k, v in KOKORO_BLENDED_VOICES.items()},
+        "indic_parler": {k: {"label": v["label"], "lang": v["lang"], "roles": v["roles"], "installed": is_voice_installed(k)[0], "setupHint": is_voice_installed(k)[1]} for k, v in INDIC_PARLER_VOICES.items()},
         "espeak_hindi": {k: {"label": v[0], "group": v[1]} for k, v in PRESETS.items()},
+        "catalog": list_voice_catalog(),
     })
+
+
+@mcp.tool()
+def cast_story_voices(story_text: str, style_preset: str = "indian-2d-katha") -> str:
+    """Detect all story characters + narrator and return tailored open-source voice choices for user selection."""
+    return _j(build_story_voice_casting(story_text, style_preset=style_preset))
 
 
 @mcp.tool()
@@ -169,15 +200,18 @@ def generate_storyboard(story_text: str, style_preset: str = "indian-2d-katha") 
 
 
 @mcp.tool()
-def assign_character_voices(project_path: str, character_id: str, voice: str, pitch: float = 0.0, speed: float = 1.0) -> str:
+def assign_character_voices(project_path: str, character_id: str, voice: str, pitch: float | None = None, speed: float | None = None) -> str:
     """Persist voice, pitch, and speed assignment for a character in project.json."""
     pfile = Path(project_path)
     data = json.loads(pfile.read_text(encoding="utf-8-sig"))
+    def_p, def_s = resolve_voice_defaults(voice)
+    eff_p = def_p if pitch is None else float(pitch)
+    eff_s = def_s if speed is None else float(speed)
     data["characters"][character_id]["voice"] = voice
-    data["characters"][character_id]["pitch"] = pitch
-    data["characters"][character_id]["speed"] = speed
+    data["characters"][character_id]["pitch"] = eff_p
+    data["characters"][character_id]["speed"] = eff_s
     project_store.atomic_save_project(pfile, data)
-    return _j({"ok": True, "character": character_id, "voice": voice})
+    return _j({"ok": True, "character": character_id, "voice": voice, "pitch": eff_p, "speed": eff_s})
 
 
 @mcp.tool()
@@ -245,10 +279,11 @@ def generate_sound_design(dialogue_wav: str, out_master_wav: str, music_wav: str
 
 
 @mcp.tool()
-def build_timeline(project_dir: str, story_text: str, style_preset: str = "indian-2d-katha") -> str:
+def build_timeline(project_dir: str, story_text: str, style_preset: str = "indian-2d-katha", voices_json: str = "") -> str:
     """Run orchestrator up to timeline_building to assemble editable project.json."""
     orch = ProductionOrchestrator(Path(project_dir))
-    st = orch.run_pipeline(story_text, style_preset=style_preset, stop_after="timeline_building")
+    overrides = json.loads(voices_json) if voices_json else None
+    st = orch.run_pipeline(story_text, style_preset=style_preset, stop_after="timeline_building", voice_overrides=overrides)
     return _j({"ok": st["status"] != "failed", "status": st["status"], "projectJson": str(Path(project_dir) / "project.json")})
 
 
@@ -275,21 +310,21 @@ def validate_project(project_path: str) -> str:
 
 
 @mcp.tool()
-def render_scene(project_path: str, out_dir: str, quality: str = "preview", aspect: str = "16:9") -> str:
-    """Render scene/project chunks via Remotion + FFmpeg."""
-    return _j(render_project(Path(project_path), Path(out_dir), quality=quality, aspect=aspect))
+def render_scene(project_path: str, out_dir: str, quality: str = "preview", aspect: str = "16:9", engine: str = "") -> str:
+    """Render scene/project chunks via Three.js, Fast Canvas, or Remotion + FFmpeg."""
+    return _j(render_project(Path(project_path), Path(out_dir), quality=quality, aspect=aspect, cli_engine=engine or None))
 
 
 @mcp.tool()
-def render_full_movie(project_path: str, out_dir: str, quality: str = "hd", aspect: str = "9:16", mode: str | None = None, from_resolved: bool = False) -> str:
+def render_full_movie(project_path: str, out_dir: str, quality: str = "hd", aspect: str = "9:16", mode: str | None = None, from_resolved: bool = False, engine: str = "") -> str:
     """Render all scenes/chunks in project.json (or edited project.resolved.json) to MP4 + SRT."""
-    return _j(render_project(Path(project_path), Path(out_dir), quality=quality, aspect=aspect, cli_mode=mode, from_resolved=from_resolved))
+    return _j(render_project(Path(project_path), Path(out_dir), quality=quality, aspect=aspect, cli_mode=mode, from_resolved=from_resolved, cli_engine=engine or None))
 
 
 @mcp.tool()
-def export_video(project_path: str, out_dir: str, quality: str = "4k", aspect: str = "16:9", from_resolved: bool = True) -> str:
+def export_video(project_path: str, out_dir: str, quality: str = "4k", aspect: str = "16:9", from_resolved: bool = True, engine: str = "") -> str:
     """Export final MP4 + SRT preserving NLE edits."""
-    return _j(render_project(Path(project_path), Path(out_dir), quality=quality, aspect=aspect, from_resolved=from_resolved))
+    return _j(render_project(Path(project_path), Path(out_dir), quality=quality, aspect=aspect, from_resolved=from_resolved, cli_engine=engine or None))
 
 
 @mcp.tool()

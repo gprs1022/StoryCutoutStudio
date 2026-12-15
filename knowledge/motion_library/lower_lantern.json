@@ -1,0 +1,47 @@
+{
+  "id": "lower_lantern",
+  "loop": false,
+  "duration": 1.2,
+  "poseState": "sit",
+  "keyframes": [
+    {
+      "t": 0.0,
+      "bones": {
+        "upper_torso": 4,
+        "head": -4,
+        "upper_arm_right": -92,
+        "forearm_right": -24,
+        "thigh_left": -78,
+        "lower_leg_left": 82,
+        "thigh_right": -78,
+        "lower_leg_right": 82
+      }
+    },
+    {
+      "t": 0.7,
+      "bones": {
+        "upper_torso": 22,
+        "head": 14,
+        "upper_arm_right": -48,
+        "forearm_right": -10,
+        "thigh_left": -78,
+        "lower_leg_left": 82,
+        "thigh_right": -78,
+        "lower_leg_right": 82
+      }
+    },
+    {
+      "t": 1.2,
+      "bones": {
+        "upper_torso": 20,
+        "head": 12,
+        "upper_arm_right": -42,
+        "forearm_right": -8,
+        "thigh_left": -78,
+        "lower_leg_left": 82,
+        "thigh_right": -78,
+        "lower_leg_right": 82
+      }
+    }
+  ]
+}

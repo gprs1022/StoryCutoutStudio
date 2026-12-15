@@ -11,8 +11,8 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from 'remotion';
-import { CharacterRig } from './CharacterRig';
-import { interpolateKeyframes } from './timeline';
+import { CharacterRig, solveRigWorldTransforms } from './CharacterRig';
+import { interpolateKeyframes, interpolatePropKeyframes } from './timeline';
 import {
   AmbientEffect,
   CharacterConfig,
@@ -20,6 +20,7 @@ import {
   KeyframePose,
   MouthShape,
   SceneData,
+  SceneProp,
   VfxSpec,
 } from './types';
 
@@ -193,6 +194,64 @@ const LayerMedia: React.FC<{
   return <Img src={src} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', filter, ...style }} />;
 };
 
+const isNarratorId = (who?: string) => {
+  const low = (who || '').toLowerCase();
+  return low === 'narrator' || low === 'sutradhar' || low === 'कथावाचक';
+};
+
+const ScenePropsLayer: React.FC<{
+  propsList: SceneProp[];
+  width: number;
+  height: number;
+  baseScale: number;
+  t: number;
+  frame: number;
+  assetBaseUrl: string;
+  charWorldPos: Record<string, { x: number; y: number; scale: number; facing: number; boneWorld: Record<string, { x: number; y: number; angle: number }> }>;
+}> = ({ propsList, width, height, baseScale, t, frame, assetBaseUrl, charWorldPos }) => {
+  if (!propsList.length) return null;
+  return (
+    <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
+      {propsList.map((prop) => {
+        const kf = interpolatePropKeyframes(prop.keyframes, t);
+        const visible = kf?.visible ?? prop.visible ?? true;
+        if (!visible) return null;
+        let px = (kf?.x ?? prop.x ?? 0.5) * width;
+        let py = (kf?.y ?? prop.y ?? 0.7) * height;
+        let rot = kf?.rotation ?? prop.rotation ?? 0;
+        const sc = (kf?.scale ?? prop.scale ?? 1.0) * baseScale;
+        const pw = prop.width ?? 120;
+        const ph = prop.height ?? 120;
+
+        if (prop.attachTo && charWorldPos[prop.attachTo.charId]) {
+          const cw = charWorldPos[prop.attachTo.charId];
+          const bw = cw.boneWorld[prop.attachTo.boneId];
+          if (bw) {
+            px = cw.x + bw.x * cw.scale * cw.facing + (prop.attachTo.offsetX ?? 0) * cw.scale * cw.facing;
+            py = cw.y + bw.y * cw.scale + (prop.attachTo.offsetY ?? 0) * cw.scale;
+            if (prop.attachTo.inheritRotation) {
+              rot += bw.angle * cw.facing;
+            }
+          }
+        } else if (prop.kind === 'boat') {
+          py += Math.sin(frame * 0.1) * 4 * baseScale;
+          rot += Math.sin(frame * 0.08) * 1.4;
+        }
+
+        const src = resolveAsset(prop.assetSvg || prop.assetPng, assetBaseUrl);
+        if (!src) return null;
+        return (
+          <g key={prop.id} transform={`translate(${px}, ${py}) rotate(${rot}) scale(${sc})`}>
+            <foreignObject x={-pw / 2} y={-ph / 2} width={pw} height={ph}>
+              <Img src={src} style={{ width: '100%', height: '100%', display: 'block', objectFit: 'contain' }} />
+            </foreignObject>
+          </g>
+        );
+      })}
+    </svg>
+  );
+};
+
 export const StoryScene: React.FC<StorySceneProps> = ({
   scene,
   characters,
@@ -245,8 +304,19 @@ export const StoryScene: React.FC<StorySceneProps> = ({
       : Array.from(new Set(scene.segments.map((s) => s.who))).filter((id) => Boolean(characters[id]));
 
   const visibleCast = castIds
-    .filter((id) => characters[id] && (characters[id].rig !== 'sprite' || characters[id].sprite))
+    .filter((id) => !isNarratorId(id) && characters[id] && characters[id].visible !== false && (characters[id].rig !== 'sprite' || characters[id].sprite))
     .sort((a, b) => (scene.placements?.[a]?.zLayer ?? 0) - (scene.placements?.[b]?.zLayer ?? 0));
+
+  // Precompute prop transforms and character world bone positions so characters ride boats & props lock onto hands.
+  const propStateMap: Record<string, { x: number; y: number; baseX: number; baseY: number }> = {};
+  for (const prop of scene.props || []) {
+    const kf = interpolatePropKeyframes(prop.keyframes, t);
+    const baseX = prop.x ?? 0.5;
+    const baseY = prop.y ?? 0.7;
+    const curX = kf?.x ?? baseX;
+    const curY = kf?.y ?? baseY;
+    propStateMap[prop.id] = { x: curX, y: curY, baseX, baseY };
+  }
 
   const resolvedAudio = audioSrc || (scene.audioFile ? staticFile(scene.audioFile) : undefined);
   const audioStartFrame = Math.max(0, Math.round((scene.audioStartOffset ?? 0) * fps));
@@ -332,76 +402,103 @@ export const StoryScene: React.FC<StorySceneProps> = ({
         )}
       </div>
 
-      {/* Plane 3: Characters Layer (1.0x camera motion) */}
-      {visibleCast.length > 0 && (
-        <div
-          style={{
-            position: 'absolute',
-            inset: 0,
-            transform: `translate(${panX}px, ${panY}px) scale(${camScale})`,
-            transformOrigin: 'center center',
-          }}
-        >
-          <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} style={{ position: 'absolute', inset: 0 }}>
-            {visibleCast.map((charId, idx) => {
-              const defaultX =
-                visibleCast.length === 1
-                  ? 0.5
-                  : visibleCast.length === 2
-                    ? idx === 0
-                      ? 0.31
-                      : 0.69
-                    : (idx + 1) / (visibleCast.length + 1);
-              const defaultY = isLandscape ? 0.56 : 0.60;
-              const place = scene.placements?.[charId];
-              const targetX = place?.x ?? defaultX;
-              const targetY = place?.y ?? defaultY;
-              const startX = place?.fromX ?? targetX;
-              const startY = place?.fromY ?? targetY;
-              const moveFrames = Math.max(1, Math.round(durationInFrames * 0.55));
-              const curX = interpolate(frame, [0, moveFrames], [startX, targetX], { extrapolateRight: 'clamp', easing: Easing.inOut(Easing.cubic) });
-              const curY = interpolate(frame, [0, moveFrames], [startY, targetY], { extrapolateRight: 'clamp', easing: Easing.inOut(Easing.cubic) });
-              const isMoving = frame < moveFrames && (Math.abs(targetX - startX) > 0.015 || Math.abs(targetY - startY) > 0.015);
-              const cScale = (place?.scale ?? 1.0) * baseScale * (isLandscape ? 0.92 : 1.0);
-              const isSpeaking = activeSeg?.who === charId;
+      {/* Plane 3: Characters Layer + Movable/Hand-Attached Props (1.0x camera motion) */}
+      {(visibleCast.length > 0 || (scene.props && scene.props.length > 0)) && (() => {
+        const charRenderData = visibleCast.map((charId, idx) => {
+          const defaultX =
+            visibleCast.length === 1
+              ? 0.5
+              : visibleCast.length === 2
+                ? idx === 0
+                  ? 0.31
+                  : 0.69
+                : (idx + 1) / (visibleCast.length + 1);
+          const defaultY = isLandscape ? 0.56 : 0.60;
+          const place = scene.placements?.[charId];
+          const targetX = place?.x ?? defaultX;
+          const targetY = place?.y ?? defaultY;
+          const startX = place?.fromX ?? targetX;
+          const startY = place?.fromY ?? targetY;
+          const moveFrames = Math.max(1, Math.round(durationInFrames * 0.55));
+          const curX = interpolate(frame, [0, moveFrames], [startX, targetX], { extrapolateRight: 'clamp', easing: Easing.inOut(Easing.cubic) });
+          const curY = interpolate(frame, [0, moveFrames], [startY, targetY], { extrapolateRight: 'clamp', easing: Easing.inOut(Easing.cubic) });
+          const kf = interpolateKeyframes(scene.keyframes, charId, t);
+          const rideId = kf?.ridePropId ?? place?.ridePropId;
+          const rideState = rideId ? propStateMap[rideId] : undefined;
+          const rideDx = rideState ? rideState.x - rideState.baseX : 0;
+          const rideDy = rideState ? rideState.y - rideState.baseY + Math.sin(frame * 0.1) * 0.003 : 0;
+          const worldX = ((kf?.x ?? curX) + rideDx) * width;
+          const worldY = ((kf?.y ?? curY) + rideDy) * height;
+          const isMoving =
+            kf?.poseState === 'walk' ||
+            kf?.poseState === 'run' ||
+            kf?.poseState === 'climb' ||
+            (frame < moveFrames && (Math.abs(targetX - startX) > 0.015 || Math.abs(targetY - startY) > 0.015));
+          const cScale = (place?.scale ?? 1.0) * baseScale * (isLandscape ? 0.92 : 1.0);
+          const facingStr = kf?.facing || place?.facing || (idx === 0 && visibleCast.length === 2 ? 'right' : 'left');
+          const facingDir = facingStr === 'left' ? -1 : 1;
+          const isSpeaking = Boolean(activeSeg && activeSeg.who === charId && !isNarratorId(activeSeg.who));
+          const mergedBones = { ...(place?.boneRotations || {}), ...(kf?.boneRotations || {}) };
+          const boneWorld = characters[charId]?.rigData ? solveRigWorldTransforms(characters[charId].rigData!, mergedBones) : {};
+          return { charId, place, kf, worldX, worldY, isMoving, cScale, facingStr, facingDir, isSpeaking, mergedBones, boneWorld };
+        });
 
-              const kf = interpolateKeyframes(scene.keyframes, charId, t);
-              const override = scene.mouthOverrides?.find((o) => o.who === charId && t >= o.start && t <= o.end);
-              const visemeCue = isSpeaking ? activeSeg?.visemes?.find((v) => t >= v.start && t <= v.end) : undefined;
-              const shape: MouthShape = override ? override.shape : visemeCue ? visemeCue.shape : isSpeaking ? 'auto' : 'rest';
+        const charWorldPos: Record<string, { x: number; y: number; scale: number; facing: number; boneWorld: Record<string, { x: number; y: number; angle: number }> }> = {};
+        for (const item of charRenderData) {
+          charWorldPos[item.charId] = { x: item.worldX, y: item.worldY, scale: item.cScale, facing: item.facingDir, boneWorld: item.boneWorld };
+        }
+        const behindProps = (scene.props || []).filter((p) => (p.layer || 'front') === 'behind');
+        const frontProps = (scene.props || []).filter((p) => (p.layer || 'front') !== 'behind');
 
-              const mergedBones = { ...(place?.boneRotations || {}), ...(kf?.boneRotations || {}) };
+        return (
+          <div
+            style={{
+              position: 'absolute',
+              inset: 0,
+              transform: `translate(${panX}px, ${panY}px) scale(${camScale})`,
+              transformOrigin: 'center center',
+            }}
+          >
+            <ScenePropsLayer propsList={behindProps} width={width} height={height} baseScale={baseScale} t={t} frame={frame} assetBaseUrl={assetBaseUrl} charWorldPos={charWorldPos} />
+            <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} style={{ position: 'absolute', inset: 0 }}>
+              {charRenderData.map(({ charId, place, kf, worldX, worldY, isMoving, cScale, facingStr, isSpeaking, mergedBones }) => {
+                const override = scene.mouthOverrides?.find((o) => o.who === charId && t >= o.start && t <= o.end);
+                const visemeCue = isSpeaking ? activeSeg?.visemes?.find((v) => t >= v.start && t <= v.end) : undefined;
+                const shape: MouthShape = override ? override.shape : visemeCue ? visemeCue.shape : isSpeaking ? 'auto' : 'rest';
 
-              return (
-                <CharacterRig
-                  key={charId}
-                  id={charId}
-                  config={characters[charId]}
-                  x={(kf?.x ?? curX) * width}
-                  y={(kf?.y ?? curY) * height}
-                  scale={cScale}
-                  facing={kf?.facing || place?.facing || (idx === 0 && visibleCast.length === 2 ? 'right' : 'left')}
-                  isMoving={isMoving}
-                  pose={kf?.pose ?? place?.pose ?? 'idle'}
-                  poseState={kf?.poseState ?? place?.poseState ?? (isMoving ? 'walk' : 'stand')}
-                  waterLevelY={place?.waterLevelY}
-                  isSpeaking={isSpeaking}
-                  mouthOpen={isSpeaking ? env : 0}
-                  mouthShape={shape}
-                  eyeGazeX={kf?.eyeGazeX ?? 0}
-                  eyeGazeY={kf?.eyeGazeY ?? 0}
-                  blinkOverride={kf?.blink}
-                  boneRotations={mergedBones}
-                  selectedBoneId={selectedCharId === charId ? selectedBoneId : null}
-                  onSelectBone={onSelectBone ? (boneId) => onSelectBone(charId, boneId) : undefined}
-                  frame={frame * 30 / fps}
-                  assetBaseUrl={assetBaseUrl}
-                />
-              );
-            })}
-          </svg>
-        </div>
-      )}
+                return (
+                  <CharacterRig
+                    key={charId}
+                    id={charId}
+                    config={characters[charId]}
+                    x={worldX}
+                    y={worldY}
+                    scale={cScale}
+                    facing={facingStr}
+                    isMoving={isMoving}
+                    pose={kf?.pose ?? place?.pose ?? 'idle'}
+                    poseState={kf?.poseState ?? place?.poseState ?? (isMoving ? 'walk' : 'stand')}
+                    inBoat={(kf?.ridePropId ?? place?.ridePropId) === 'boat'}
+                    waterLevelY={place?.waterLevelY}
+                    isSpeaking={isSpeaking}
+                    mouthOpen={isSpeaking ? env : 0}
+                    mouthShape={shape}
+                    eyeGazeX={kf?.eyeGazeX ?? 0}
+                    eyeGazeY={kf?.eyeGazeY ?? 0}
+                    blinkOverride={kf?.blink}
+                    boneRotations={mergedBones}
+                    selectedBoneId={selectedCharId === charId ? selectedBoneId : null}
+                    onSelectBone={onSelectBone ? (boneId) => onSelectBone(charId, boneId) : undefined}
+                    frame={frame * 30 / fps}
+                    assetBaseUrl={assetBaseUrl}
+                  />
+                );
+              })}
+            </svg>
+            <ScenePropsLayer propsList={frontProps} width={width} height={height} baseScale={baseScale} t={t} frame={frame} assetBaseUrl={assetBaseUrl} charWorldPos={charWorldPos} />
+          </div>
+        );
+      })()}
 
       {/* Plane 4: Near Foreground Occlusion Layer (1.25x parallax + optional OTS blur) */}
       {nearSrc && (

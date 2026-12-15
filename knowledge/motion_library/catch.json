@@ -1,0 +1,38 @@
+{
+  "id": "catch",
+  "loop": false,
+  "duration": 1.0,
+  "poseState": "stand",
+  "keyframes": [
+    {
+      "t": 0.0,
+      "bones": {
+        "upper_torso": 10,
+        "upper_arm_left": -58,
+        "forearm_left": -22,
+        "upper_arm_right": -64,
+        "forearm_right": -24
+      }
+    },
+    {
+      "t": 0.5,
+      "bones": {
+        "upper_torso": 6,
+        "upper_arm_left": -68,
+        "forearm_left": -32,
+        "upper_arm_right": -74,
+        "forearm_right": -34
+      }
+    },
+    {
+      "t": 1.0,
+      "bones": {
+        "upper_torso": 2,
+        "upper_arm_left": -42,
+        "forearm_left": -75,
+        "upper_arm_right": -46,
+        "forearm_right": -78
+      }
+    }
+  ]
+}
